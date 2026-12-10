@@ -1,0 +1,841 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import Image from 'next/image';
+import {
+  Film,
+  Plus,
+  Search,
+  CheckCircle2,
+  Trash2,
+  Edit2,
+  Clock,
+  X,
+  Play,
+  AlertCircle,
+  Youtube,
+  Video,
+} from 'lucide-react';
+import { CourseLesson, SchoolClassId, TermId, User } from '@/lib/types';
+import { SCHOOL_CLASSES, COURSE_TERMS } from '@/lib/courseData';
+import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
+import { FirestoreService } from '@/lib/firestoreService';
+import { parseVideoSource } from '@/lib/videoUtils';
+import LessonVideoPlayer from '@/components/LessonVideoPlayer';
+
+interface CourseLessonsAdminTabProps {
+  currentUser: User | null;
+  addToast: (type: 'success' | 'warning' | 'error' | 'info', title: string, message?: string) => void;
+}
+
+export default function CourseLessonsAdminTab({
+  currentUser,
+  addToast,
+}: CourseLessonsAdminTabProps) {
+  const [lessons, setLessons] = useState<CourseLesson[]>(() =>
+    FirebaseReadyService.getCourseLessons()
+  );
+
+  // Sync latest lessons directly from Cloud Firestore on mount
+  useEffect(() => {
+    let isMounted = true;
+    FirestoreService.getCourseLessons()
+      .then((firestoreLessons) => {
+        if (isMounted && firestoreLessons) {
+          FirebaseReadyService.saveCourseLessons(firestoreLessons);
+          setLessons(firestoreLessons);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load course lessons from Firestore:', err);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Filters
+  const [selectedClass, setSelectedClass] = useState<string>('all');
+  const [selectedTerm, setSelectedTerm] = useState<string>('all');
+  const [selectedWeek, setSelectedWeek] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingLesson, setEditingLesson] = useState<Partial<CourseLesson> | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
+
+  // In-App Delete Confirmation Modal State
+  const [deletingLesson, setDeletingLesson] = useState<CourseLesson | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Form Fields
+  const [formData, setFormData] = useState({
+    id: '',
+    classId: 'reception-1' as SchoolClassId,
+    termId: 'first-term' as TermId,
+    weekNumber: 1,
+    lessonOrder: 1,
+    title: '',
+    topic: '',
+    description: '',
+    videoUrl: '',
+    thumbnail: '/images/category_video_lessons.jpg',
+    durationMinutes: 10,
+    isPremium: false,
+    objectivesText: '',
+    keyVocabularyText: '',
+  });
+
+  const parsedPreviewSource = useMemo(
+    () => parseVideoSource(formData.videoUrl),
+    [formData.videoUrl]
+  );
+
+  const filteredLessons = lessons.filter((l) => {
+    if (selectedClass !== 'all' && l.classId !== selectedClass) return false;
+    if (selectedTerm !== 'all' && l.termId !== selectedTerm) return false;
+    if (selectedWeek !== 'all' && l.weekNumber !== Number(selectedWeek)) return false;
+    if (
+      searchQuery.trim() &&
+      !l.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
+      !l.topic.toLowerCase().includes(searchQuery.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const handleOpenCreateModal = () => {
+    const nextId = 'les-' + Date.now().toString().slice(-6);
+    setFormData({
+      id: nextId,
+      classId: (selectedClass !== 'all' ? selectedClass : 'reception-1') as SchoolClassId,
+      termId: (selectedTerm !== 'all' ? selectedTerm : 'first-term') as TermId,
+      weekNumber: selectedWeek !== 'all' ? Number(selectedWeek) : 1,
+      lessonOrder: 1,
+      title: '',
+      topic: 'Phonics & Speech',
+      description: '',
+      videoUrl: '',
+      thumbnail: '/images/category_video_lessons.jpg',
+      durationMinutes: 10,
+      isPremium: false,
+      objectivesText: 'Understand the sound\nPractice vocal articulation\nApply in everyday words',
+      keyVocabularyText: 'Sound, Phonics, Articulation',
+    });
+    setEditingLesson(null);
+    setShowVideoPreview(false);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (lesson: CourseLesson) => {
+    setEditingLesson(lesson);
+    setFormData({
+      id: lesson.id,
+      classId: lesson.classId,
+      termId: lesson.termId,
+      weekNumber: lesson.weekNumber,
+      lessonOrder: lesson.lessonOrder,
+      title: lesson.title,
+      topic: lesson.topic,
+      description: lesson.description,
+      videoUrl: lesson.videoUrl || '',
+      thumbnail: lesson.thumbnail,
+      durationMinutes: lesson.durationMinutes,
+      isPremium: lesson.isPremium,
+      objectivesText: lesson.objectives?.join('\n') || '',
+      keyVocabularyText: lesson.keyVocabulary?.join(', ') || '',
+    });
+    setShowVideoPreview(false);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+
+    if (!formData.title.trim()) {
+      addToast('error', 'Title Required', 'Please enter a title for the video lesson.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const objectives = formData.objectivesText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const keyVocabulary = formData.keyVocabularyText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const parsed = parseVideoSource(formData.videoUrl);
+      const cleanVideoUrl = parsed.originalUrl || formData.videoUrl.trim();
+      const resolvedThumbnail =
+        formData.thumbnail.trim() && formData.thumbnail !== '/images/category_video_lessons.jpg'
+          ? formData.thumbnail.trim()
+          : parsed.thumbnailUrl || '/images/category_video_lessons.jpg';
+
+      const targetLesson: CourseLesson = {
+        id: formData.id || 'les-' + Date.now().toString().slice(-6),
+        classId: formData.classId,
+        termId: formData.termId,
+        weekNumber: Number(formData.weekNumber),
+        lessonOrder: Number(formData.lessonOrder),
+        title: formData.title.trim(),
+        slug: formData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        topic: formData.topic.trim() || 'General English',
+        description: formData.description.trim() || 'Weekly school curriculum English video lesson.',
+        thumbnail: resolvedThumbnail,
+        videoUrl: cleanVideoUrl,
+        durationMinutes: Number(formData.durationMinutes) || 10,
+        durationSeconds: (Number(formData.durationMinutes) || 10) * 60,
+        isPremium: formData.isPremium,
+        objectives: objectives.length > 0 ? objectives : ['Master oral clarity and pronunciation.'],
+        keyVocabulary,
+        createdAt: editingLesson?.createdAt || new Date().toISOString(),
+      };
+
+      FirebaseReadyService.addOrUpdateCourseLesson(targetLesson, currentUser);
+      setLessons(FirebaseReadyService.getCourseLessons());
+      setIsModalOpen(false);
+
+      await FirestoreService.saveCourseLesson(targetLesson);
+
+      addToast(
+        'success',
+        editingLesson ? 'Lesson Updated' : 'Lesson Published',
+        `Saved for ${SCHOOL_CLASSES.find((c) => c.id === targetLesson.classId)?.name} · Week ${targetLesson.weekNumber}`
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Could not save to Firestore.';
+      console.warn('Error saving course lesson to Firestore:', err);
+      addToast('error', 'Save Failed', message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const confirmDeleteLesson = async () => {
+    if (!deletingLesson) return;
+    const lessonToDelete = deletingLesson;
+    setIsDeleting(true);
+
+    try {
+      FirebaseReadyService.deleteCourseLesson(
+        lessonToDelete.id,
+        currentUser || {
+          id: 'user-owner-1',
+          displayName: 'Director John Maduka',
+          email: 'johnmaduka2244@gmail.com',
+          role: 'owner',
+          status: 'active',
+          createdAt: new Date().toISOString(),
+        }
+      );
+
+      setLessons((prev) => prev.filter((l) => l.id !== lessonToDelete.id));
+      setDeletingLesson(null);
+
+      await FirestoreService.deleteCourseLesson(lessonToDelete.id);
+
+      addToast(
+        'success',
+        'Lesson Deleted',
+        `Removed "${lessonToDelete.title}" from the curriculum.`
+      );
+    } catch (err) {
+      console.warn('Delete warning:', err);
+      addToast(
+        'info',
+        'Lesson Removed',
+        `Removed "${lessonToDelete.title}" from school curriculum schedule.`
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const youtubeCount = useMemo(
+    () => lessons.filter((l) => parseVideoSource(l.videoUrl).type === 'youtube').length,
+    [lessons]
+  );
+
+  return (
+    <div className="space-y-5 text-[#1E162B]">
+      {/* App-Style Header Surface */}
+      <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]">
+              16 Classes · 3 Terms · 10 Weeks
+            </div>
+            <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E162B] mt-0.5">
+              Curriculum Lesson Manager
+            </h2>
+            <p className="text-xs text-[#6B607C] mt-0.5 max-w-xl leading-relaxed">
+              Add YouTube videos, MP4 streams, learning objectives, and weekly drills across Reception 1 to Year 12.
+            </p>
+          </div>
+
+          <button
+            onClick={handleOpenCreateModal}
+            className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[3px] transition-all inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Weekly Lesson</span>
+          </button>
+        </div>
+
+        {/* Clean 4-column Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#F0EDF8]">
+          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
+            <div className="text-[11px] font-semibold text-[#6B607C]">School Classes</div>
+            <div className="font-display font-extrabold text-lg text-[#1E162B] font-mono tabular-nums mt-0.5">
+              16
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
+            <div className="text-[11px] font-semibold text-[#6B607C]">Total Lessons</div>
+            <div className="font-display font-extrabold text-lg text-[#6D28D9] font-mono tabular-nums mt-0.5">
+              {lessons.length}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
+            <div className="text-[11px] font-semibold text-[#6B607C]">YouTube Embeds</div>
+            <div className="font-display font-extrabold text-lg text-[#E11D48] font-mono tabular-nums mt-0.5">
+              {youtubeCount}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
+            <div className="text-[11px] font-semibold text-[#6B607C]">Weekly Slot</div>
+            <div className="font-display font-extrabold text-lg text-[#059669] font-mono tabular-nums mt-0.5">
+              W1–W10
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters & Search */}
+      <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3.5 flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+          <select
+            value={selectedClass}
+            onChange={(e) => setSelectedClass(e.target.value)}
+            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+          >
+            <option value="all">All 16 Classes</option>
+            {SCHOOL_CLASSES.map((cls) => (
+              <option key={cls.id} value={cls.id}>
+                {cls.order}. {cls.name} ({cls.stage})
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedTerm}
+            onChange={(e) => setSelectedTerm(e.target.value)}
+            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+          >
+            <option value="all">All Terms</option>
+            {COURSE_TERMS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedWeek}
+            onChange={(e) => setSelectedWeek(e.target.value)}
+            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+          >
+            <option value="all">All Weeks</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
+              <option key={w} value={w}>
+                Week {w} {w === 7 ? '(Break)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="relative lg:w-64">
+          <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search lesson or topic..."
+            className="w-full pl-8 pr-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl text-xs focus:outline-none focus:border-[#6D28D9]"
+          />
+        </div>
+      </div>
+
+      {/* Lessons List */}
+      <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#F0EDF8] flex items-center justify-between text-xs">
+          <span className="font-bold text-[#1E162B] font-mono tabular-nums">
+            {filteredLessons.length} / {lessons.length} Lessons
+          </span>
+          <span className="text-[#6B607C] truncate">
+            {selectedClass !== 'all' ? `${SCHOOL_CLASSES.find((c) => c.id === selectedClass)?.name}` : 'All Classes'}
+            {selectedTerm !== 'all' ? ` · ${COURSE_TERMS.find((t) => t.id === selectedTerm)?.name}` : ''}
+            {selectedWeek !== 'all' ? ` · Week ${selectedWeek}` : ''}
+          </span>
+        </div>
+
+        {filteredLessons.length === 0 ? (
+          <div className="p-10 text-center space-y-3">
+            <Film className="w-10 h-10 text-[#C4B5FD] mx-auto" />
+            <h4 className="font-display font-bold text-sm text-[#1E162B]">
+              No lessons in this curriculum slot
+            </h4>
+            <p className="text-xs text-[#6B607C] max-w-sm mx-auto">
+              Add a new lesson with a YouTube link or video stream for this class, term, and week.
+            </p>
+            <button
+              onClick={handleOpenCreateModal}
+              className="px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-xl border-b-3 border-[#4C1D95] cursor-pointer"
+            >
+              Add Lesson for This Slot
+            </button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F0EDF8] text-xs">
+            {filteredLessons.map((les) => {
+              const cls = SCHOOL_CLASSES.find((c) => c.id === les.classId);
+              const term = COURSE_TERMS.find((t) => t.id === les.termId);
+              const vidSrc = parseVideoSource(les.videoUrl);
+
+              return (
+                <div
+                  key={les.id}
+                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center font-display font-extrabold text-xs shrink-0 font-mono tabular-nums">
+                      W{les.weekNumber}
+                    </div>
+
+                    <div className="min-w-0 space-y-0.5 flex-1">
+                      <div className="text-[11px] font-semibold text-[#6B607C] truncate">
+                        {cls?.name || les.classId} · {term?.name || les.termId} ·{' '}
+                        <span className={les.isPremium ? 'text-amber-700 font-bold' : 'text-[#059669] font-bold'}>
+                          {les.isPremium ? 'Premium' : 'Free'}
+                        </span>
+                      </div>
+
+                      <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                        {les.title}
+                      </div>
+
+                      <div className="flex items-center gap-2 text-[11px] text-[#6B607C] flex-wrap">
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Clock className="w-3 h-3" />
+                          {les.durationMinutes}m
+                        </span>
+                        <span>·</span>
+                        <span className="truncate">{les.topic}</span>
+                        <span>·</span>
+                        {vidSrc.type === 'youtube' ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-[#E11D48]">
+                            <Youtube className="w-3.5 h-3.5" />
+                            <span>YouTube</span>
+                          </span>
+                        ) : vidSrc.type === 'direct' ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-[#0284C7]">
+                            <Video className="w-3.5 h-3.5" />
+                            <span>MP4 Video</span>
+                          </span>
+                        ) : (
+                          <span className="text-[#6B607C]">Audio / Slides</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => handleOpenEditModal(les)}
+                      className="w-9 h-9 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                      title="Edit Lesson"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => setDeletingLesson(les)}
+                      className="w-9 h-9 text-[#6B607C] hover:text-[#E11D48] hover:bg-rose-50 rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                      title="Delete Lesson"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Upload / Edit Lesson Bottom-Sheet Modal */}
+      {isModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setIsModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+          >
+            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
+              <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+            </div>
+
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] flex items-center justify-between shrink-0">
+              <div>
+                <h3 className="font-display font-extrabold text-[#1E162B] text-base">
+                  {editingLesson ? 'Edit Course Lesson' : 'Upload Course Lesson'}
+                </h3>
+                <p className="text-[11px] text-[#6B607C]">
+                  Supports YouTube links (`youtube.com`, `youtu.be`, Shorts) and MP4 streams
+                </p>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body Form */}
+            <form onSubmit={handleSaveLesson} className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Target Class</label>
+                  <select
+                    value={formData.classId}
+                    onChange={(e) => setFormData({ ...formData, classId: e.target.value as SchoolClassId })}
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    required
+                  >
+                    {SCHOOL_CLASSES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.order}. {c.name} ({c.stage})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Academic Term</label>
+                  <select
+                    value={formData.termId}
+                    onChange={(e) => setFormData({ ...formData, termId: e.target.value as TermId })}
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    required
+                  >
+                    {COURSE_TERMS.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Week (1 – 10)</label>
+                  <select
+                    value={formData.weekNumber}
+                    onChange={(e) => setFormData({ ...formData, weekNumber: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    required
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
+                      <option key={w} value={w}>
+                        Week {w} {w === 7 ? '— Mid-Term Break' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Lesson Order in Week</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={formData.lessonOrder}
+                    onChange={(e) => setFormData({ ...formData, lessonOrder: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono focus:outline-none focus:border-[#6D28D9]"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Lesson Title</label>
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    placeholder="e.g. Master the Long 'a' Vowel Sound"
+                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Topic</label>
+                  <input
+                    type="text"
+                    value={formData.topic}
+                    onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
+                    placeholder="e.g. Phonics & Speech"
+                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  />
+                </div>
+              </div>
+
+              {/* Video URL + Live Detection Preview */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-[#1E162B] mb-1">
+                      YouTube Link or Video URL
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.videoUrl}
+                      onChange={(e) => {
+                        setFormData({ ...formData, videoUrl: e.target.value });
+                        setShowVideoPreview(false);
+                      }}
+                      placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                      className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#1E162B] mb-1">Duration (Mins)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="120"
+                      value={formData.durationMinutes}
+                      onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
+                      className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono focus:outline-none focus:border-[#6D28D9]"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Live Parsed Video Feedback */}
+                {formData.videoUrl.trim() !== '' && (
+                  <div className="p-3 rounded-2xl bg-[#F6F4FB] border border-[#E4DFEF] space-y-2.5">
+                    {parsedPreviewSource.type === 'youtube' && parsedPreviewSource.videoId ? (
+                      <>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {parsedPreviewSource.thumbnailUrl && (
+                              <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-black shrink-0 border border-[#E4DFEF]">
+                                <Image
+                                  src={parsedPreviewSource.thumbnailUrl}
+                                  alt="YouTube thumbnail"
+                                  fill
+                                  referrerPolicy="no-referrer"
+                                  className="object-cover"
+                                />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-bold text-[#059669] flex items-center gap-1">
+                                <Youtube className="w-3.5 h-3.5 text-[#E11D48]" />
+                                <span>YouTube Video Detected</span>
+                              </div>
+                              <div className="font-mono text-[11px] text-[#6B607C] truncate">
+                                ID: {parsedPreviewSource.videoId}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowVideoPreview((v) => !v)}
+                            className="px-3 py-1.5 bg-white hover:bg-[#EDE9FE] text-[#6D28D9] border border-[#E4DFEF] rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>{showVideoPreview ? 'Hide' : 'Preview'}</span>
+                          </button>
+                        </div>
+
+                        {showVideoPreview && (
+                          <div className="rounded-xl overflow-hidden border border-[#E4DFEF]">
+                            <LessonVideoPlayer
+                              videoUrl={formData.videoUrl}
+                              title={formData.title || 'YouTube Preview'}
+                            />
+                          </div>
+                        )}
+                      </>
+                    ) : parsedPreviewSource.type === 'direct' ? (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-[#0284C7] font-bold">
+                          <Video className="w-4 h-4" />
+                          <span>Direct Video Stream Ready</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowVideoPreview((v) => !v)}
+                          className="px-3 py-1.5 bg-white text-[#6D28D9] border border-[#E4DFEF] rounded-xl text-[11px] font-bold cursor-pointer"
+                        >
+                          {showVideoPreview ? 'Hide' : 'Preview'}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 text-amber-700 font-semibold">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          Unrecognized video URL. Paste a YouTube link (`youtube.com/watch?v=...` or `youtu.be/...`) or direct MP4 URL.
+                        </span>
+                      </div>
+                    )}
+
+                    {showVideoPreview && parsedPreviewSource.type === 'direct' && (
+                      <div className="rounded-xl overflow-hidden border border-[#E4DFEF]">
+                        <LessonVideoPlayer
+                          videoUrl={formData.videoUrl}
+                          title={formData.title || 'Video Preview'}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Describe the sounds and skills taught in this lesson..."
+                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">
+                  Learning Objectives (One per line)
+                </label>
+                <textarea
+                  rows={3}
+                  value={formData.objectivesText}
+                  onChange={(e) => setFormData({ ...formData, objectivesText: e.target.value })}
+                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono text-[11px] focus:outline-none focus:border-[#6D28D9]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">
+                  Key Vocabulary (Comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={formData.keyVocabularyText}
+                  onChange={(e) => setFormData({ ...formData, keyVocabularyText: e.target.value })}
+                  placeholder="Bake, Cake, Lake, Rain"
+                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                />
+              </div>
+
+              <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.isPremium}
+                  onChange={(e) => setFormData({ ...formData, isPremium: e.target.checked })}
+                  className="rounded border-[#E4DFEF] text-[#6D28D9] focus:ring-[#6D28D9]"
+                />
+                <span className="font-semibold text-[#1E162B]">
+                  Require Student Account / Subscription (Premium lesson)
+                </span>
+              </label>
+
+              <div className="pt-4 border-t border-[#F0EDF8] flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] font-bold rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{isSaving ? 'Saving...' : editingLesson ? 'Save Changes' : 'Publish Lesson'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingLesson && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setDeletingLesson(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 text-[#E11D48] flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0 flex-1">
+                <h3 className="font-display font-bold text-[#1E162B] text-base">
+                  Delete Course Lesson?
+                </h3>
+                <p className="text-xs text-[#6B607C] leading-relaxed">
+                  Permanently remove <strong className="text-[#1E162B]">&ldquo;{deletingLesson.title}&rdquo;</strong> from Week {deletingLesson.weekNumber}?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeletingLesson(null)}
+                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] hover:text-[#1E162B] bg-[#F6F4FB] rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={confirmDeleteLesson}
+                className="px-4 py-2.5 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl border-b-4 border-rose-900 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeleting ? 'Deleting...' : 'Delete Lesson'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

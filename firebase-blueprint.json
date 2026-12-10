@@ -1,0 +1,299 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Student or staff user profile record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["student", "owner", "content_manager", "customer_support", "payment_manager"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "learningLevel": { "type": "string", "maxLength": 50 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "avatar": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "displayName", "email", "role", "status", "createdAt"]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Student course lesson completion, progress percent, bookmarks, and game scores",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "completedLessonIds": { "type": "array" },
+        "bookmarkedLessonIds": { "type": "array" },
+        "inProgressLessonIds": { "type": "array" },
+        "courseLessonProgress": { "type": "object" },
+        "lastWatchedLesson": { "type": "object" },
+        "gameScores": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["userId"]
+    },
+    "CourseLesson": {
+      "title": "CourseLesson",
+      "description": "Structured curriculum video lesson assigned to a class, term, and week",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "classId": { "type": "string", "maxLength": 50 },
+        "termId": { "type": "string", "maxLength": 50 },
+        "weekNumber": { "type": "number" },
+        "lessonOrder": { "type": "number" },
+        "lessonNumber": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "thumbnail": { "type": "string", "maxLength": 2000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 2000 },
+        "videoUrl": { "type": "string", "maxLength": 2000 },
+        "videoDuration": { "type": "string", "maxLength": 50 },
+        "durationMinutes": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "isPremium": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "topic": { "type": "string", "maxLength": 200 },
+        "objectives": { "type": "array" },
+        "learningObjectives": { "type": "array" },
+        "notes": { "type": "array" },
+        "keyVocabulary": { "type": "array" },
+        "quizQuestions": { "type": "array" },
+        "practicePrompt": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "classId", "termId", "weekNumber", "title"]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "Video lessons, good manners stories, and interactive educational content catalog items",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "category": { "type": "string", "enum": ["video_lesson", "good_manners", "learning_game"] },
+        "thumbnail": { "type": "string", "maxLength": 2000 },
+        "mediaUrl": { "type": "string", "maxLength": 2000 },
+        "isPremium": { "type": "boolean" },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "durationMinutes": { "type": "number" },
+        "published": { "type": "boolean" },
+        "topic": { "type": "string", "maxLength": 200 },
+        "objectives": { "type": "array" },
+        "notes": { "type": "array" },
+        "transcript": { "type": "string", "maxLength": 10000 },
+        "reflectionQuestions": { "type": "array" },
+        "practicalExamples": { "type": "array" },
+        "quizQuestions": { "type": "array" },
+        "viewCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "title", "slug", "category", "thumbnail", "level", "published"]
+    },
+    "ProtectedContent": {
+      "title": "ProtectedContent",
+      "description": "Protected media and full lesson payload gated behind Firestore authorization",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "isPremium": { "type": "boolean" },
+        "mediaUrl": { "type": "string", "maxLength": 2000 },
+        "transcript": { "type": "string", "maxLength": 10000 },
+        "notes": { "type": "array" },
+        "reflectionQuestions": { "type": "array" },
+        "practicalExamples": { "type": "array" },
+        "quizQuestions": { "type": "array" },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "contentId", "isPremium", "updatedAt"]
+    },
+    "ContentAccessGrant": {
+      "title": "ContentAccessGrant",
+      "description": "Per-user per-content access permission document keyed deterministically as {userId}__{contentId}",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "contentTitle": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["video_lesson", "good_manners", "learning_game", "course_lesson"] },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "source": { "type": "string", "enum": ["admin_grant", "request_approval", "payment"] },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "grantedByName": { "type": "string", "maxLength": 100 },
+        "grantedAt": { "type": "string", "maxLength": 100 },
+        "revokedBy": { "type": "string", "maxLength": 128 },
+        "revokedByName": { "type": "string", "maxLength": 100 },
+        "revokedAt": { "type": "string", "maxLength": 100 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "userId", "contentId", "status", "source", "grantedBy", "grantedAt", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Pay later access request submitted by a student and reviewed by staff",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "contentTitle": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["video_lesson", "good_manners", "learning_game"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "declined"] },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "maxLength": 100 },
+        "reviewNotes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "userId", "userName", "userEmail", "contentId", "status", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Student payment transaction for premium curriculum access",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "provider": { "type": "string", "enum": ["bank_transfer", "card", "mobile_money"] },
+        "providerRef": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["verified", "pending", "failed"] },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["id", "userId", "userName", "userEmail", "provider", "providerRef", "amount", "status", "createdAt"]
+    },
+    "StaffInvitation": {
+      "title": "StaffInvitation",
+      "description": "Staff role invitations issued by the school owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["content_manager", "customer_support", "payment_manager"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "expiresAt": { "type": "string", "maxLength": 100 },
+        "invitedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "email", "role", "status", "createdAt", "expiresAt", "invitedBy"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log for administrative and content modifications",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "maxLength": 50 },
+        "actionType": { "type": "string", "maxLength": 100 },
+        "affectedRecord": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 2000 },
+        "timestamp": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "actorId", "actorName", "actorRole", "actionType", "timestamp"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global school platform configuration managed from Admin Console",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "schoolName": { "type": "string", "maxLength": 150 },
+        "supportEmail": { "type": "string", "maxLength": 150 },
+        "defaultCurrency": { "type": "string", "maxLength": 10 },
+        "allowPayLaterRequests": { "type": "boolean" },
+        "requireAuthForFreePreviews": { "type": "boolean" },
+        "announcementBanner": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "schoolName", "supportEmail", "defaultCurrency", "allowPayLaterRequests", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized administrator or owner account document",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "addedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["userId", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Student and user profile documents"
+    },
+    "/progress/{userId}": {
+      "schema": "UserProgress",
+      "description": "Student learning progress, lesson completion, and scores"
+    },
+    "/courseLessons/{lessonId}": {
+      "schema": "CourseLesson",
+      "description": "Course curriculum video lessons for 16 classes and 10 weeks"
+    },
+    "/content/{contentId}": {
+      "schema": "ContentItem",
+      "description": "Video lessons, good manners stories, and educational games catalog"
+    },
+    "/protectedContent/{contentId}": {
+      "schema": "ProtectedContent",
+      "description": "Protected lesson media and full study body requiring active contentAccess or admin role"
+    },
+    "/contentAccess/{accessId}": {
+      "schema": "ContentAccessGrant",
+      "description": "Authoritative per-user content access permissions"
+    },
+    "/accessRequests/{requestId}": {
+      "schema": "AccessRequest",
+      "description": "Pay later access requests submitted by students"
+    },
+    "/payments/{paymentId}": {
+      "schema": "PaymentRecord",
+      "description": "Payment records and transactions"
+    },
+    "/staffInvitations/{invitationId}": {
+      "schema": "StaffInvitation",
+      "description": "Owner invitations for administrative staff"
+    },
+    "/activityLogs/{logId}": {
+      "schema": "ActivityLog",
+      "description": "Administrative security audit logs"
+    },
+    "/appSettings/{settingId}": {
+      "schema": "AppSettings",
+      "description": "Global application settings"
+    },
+    "/admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Verified administrators and owners with elevated permissions"
+    }
+  }
+}

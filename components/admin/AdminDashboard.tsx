@@ -1,0 +1,2005 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  LayoutDashboard,
+  Film,
+  Users,
+  FileCheck,
+  CreditCard,
+  UserCheck,
+  History,
+  Plus,
+  Search,
+  CheckCircle2,
+  Lock,
+  Unlock,
+  Edit2,
+  Trash2,
+  Shield,
+  ArrowLeft,
+  Heart,
+  Database,
+  RefreshCw,
+  Gamepad2,
+  GraduationCap,
+  MoreHorizontal,
+  X,
+  Youtube,
+  Video,
+  ExternalLink,
+  LogIn,
+} from 'lucide-react';
+import { useAuth } from '@/lib/authContext';
+import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
+import { FirestoreService } from '@/lib/firestoreService';
+import {
+  ContentItem,
+  AccessRequest,
+  StaffInvitation,
+  PaymentRecord,
+  ActivityLog,
+  User,
+  ContentCategory,
+  LearningLevel,
+  Role,
+} from '@/lib/types';
+import { parseVideoSource } from '@/lib/videoUtils';
+import { soundFx } from '@/lib/soundEffects';
+import { AppMascot } from '@/components/app/AppMascot';
+import AuthModal from '@/components/AuthModal';
+import CourseLessonsAdminTab from './CourseLessonsAdminTab';
+
+type AdminSection =
+  | 'overview'
+  | 'course_lessons'
+  | 'content'
+  | 'good_manners'
+  | 'games'
+  | 'requests'
+  | 'payments'
+  | 'users'
+  | 'staff'
+  | 'logs';
+
+const SECTION_LABELS: Record<AdminSection, string> = {
+  overview: 'Overview',
+  course_lessons: 'Curriculum',
+  content: 'Catalog & Videos',
+  good_manners: 'Good Manners',
+  games: 'Games Lab',
+  requests: 'Access Requests',
+  payments: 'Payments',
+  users: 'Users',
+  staff: 'Staff Team',
+  logs: 'Audit Logs',
+};
+
+interface AdminDashboardProps {
+  onBackToApp?: () => void;
+}
+
+export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
+  const { currentUser, role, authLoading, addToast } = useAuth();
+  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+  const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  // Synchronized collections
+  const [lessons, setLessons] = useState<ContentItem[]>(() => FirebaseReadyService.getLessons());
+  const [manners, setManners] = useState<ContentItem[]>(() => FirebaseReadyService.getManners());
+  const [games, setGames] = useState<ContentItem[]>(() => FirebaseReadyService.getGames());
+  const [requests, setRequests] = useState<AccessRequest[]>(() => FirebaseReadyService.getAccessRequests());
+  const [payments, setPayments] = useState<PaymentRecord[]>(() => FirebaseReadyService.getPayments());
+  const [staff, setStaff] = useState<StaffInvitation[]>(() => FirebaseReadyService.getStaffInvitations());
+  const [logs, setLogs] = useState<ActivityLog[]>(() => FirebaseReadyService.getActivityLogs());
+  const [users, setUsers] = useState<User[]>(() => FirebaseReadyService.getUsers());
+
+  // Search & filter states
+  const [contentCategoryFilter, setContentCategoryFilter] = useState<'all' | ContentCategory>('all');
+  const [searchManners, setSearchManners] = useState('');
+  const [mannersLevelFilter, setMannersLevelFilter] = useState<'all' | LearningLevel>('all');
+  const [mannersTierFilter, setMannersTierFilter] = useState<'all' | 'free' | 'premium'>('all');
+
+  const [searchGames, setSearchGames] = useState('');
+  const [gamesLevelFilter, setGamesLevelFilter] = useState<'all' | LearningLevel>('all');
+  const [gamesTierFilter, setGamesTierFilter] = useState<'all' | 'free' | 'premium'>('all');
+
+  const [deletingContentItem, setDeletingContentItem] = useState<ContentItem | null>(null);
+  const [isDeletingContent, setIsDeletingContent] = useState(false);
+
+  const [requestFilter, setRequestFilter] = useState<'all' | 'pending' | 'approved' | 'declined'>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | 'verified' | 'pending' | 'failed'>('all');
+  const [searchUser, setSearchUser] = useState('');
+  const [searchLog, setSearchLog] = useState('');
+
+  // Modals
+  const [isContentModalOpen, setIsContentModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Partial<ContentItem> | null>(null);
+
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [reviewingRequest, setReviewingRequest] = useState<AccessRequest | null>(null);
+  const [reviewNotes, setReviewNotes] = useState('');
+
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'content_manager' | 'customer_support' | 'payment_manager'>('content_manager');
+  const [isSyncingFirestore, setIsSyncingFirestore] = useState(false);
+
+  const refreshLocalSnapshots = () => {
+    setLessons(FirebaseReadyService.getLessons());
+    setManners(FirebaseReadyService.getManners());
+    setGames(FirebaseReadyService.getGames());
+    setRequests(FirebaseReadyService.getAccessRequests());
+    setPayments(FirebaseReadyService.getPayments());
+    setStaff(FirebaseReadyService.getStaffInvitations());
+    setLogs(FirebaseReadyService.getActivityLogs());
+    setUsers(FirebaseReadyService.getUsers());
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    FirebaseReadyService.syncWithFirestore().then(() => {
+      if (isMounted) {
+        refreshLocalSnapshots();
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const isOwner = role === 'owner';
+  const isContentManager = role === 'content_manager' || isOwner;
+  const isSupport = role === 'customer_support' || isOwner;
+  const isFinance = role === 'payment_manager' || isOwner;
+  const hasAdminAccess = isOwner || isContentManager || isSupport || isFinance;
+
+  const parsedContentMediaSource = useMemo(
+    () => parseVideoSource(editingItem?.mediaUrl),
+    [editingItem?.mediaUrl]
+  );
+
+  // Loading state while auth session initializes
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#F6F4FB] flex items-center justify-center p-6">
+        <div className="w-full max-w-md space-y-4">
+          <div className="h-20 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
+          <div className="h-44 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  // Dedicated RBAC access gate
+  if (!hasAdminAccess) {
+    return (
+      <div className="min-h-screen bg-[#F6F4FB] flex items-center justify-center p-5">
+        <div className="max-w-md w-full bg-white rounded-3xl p-7 border-2 border-[#E4DFEF] text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center mx-auto">
+            <Shield className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-display font-extrabold text-xl text-[#1E162B]">
+              Admin Console Access Required
+            </h1>
+            <p className="text-xs text-[#6B607C] leading-relaxed">
+              This dedicated workspace is restricted to authorized school owners and staff members.
+            </p>
+          </div>
+
+          <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs text-[#6B607C]">
+            Signed in as:{' '}
+            <strong className="text-[#1E162B]">
+              {currentUser ? `${currentUser.email} (${role.replace('_', ' ')})` : 'Guest Visitor'}
+            </strong>
+          </div>
+
+          <div className="space-y-2.5">
+            <button
+              onClick={() => {
+                soundFx.playClick();
+                setIsAuthModalOpen(true);
+              }}
+              className="w-full py-3 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{currentUser ? 'Switch / Sign In as Admin' : 'Sign In as Staff / Owner'}</span>
+            </button>
+
+            {onBackToApp ? (
+              <button
+                onClick={onBackToApp}
+                className="w-full py-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Return to Student App</span>
+              </button>
+            ) : (
+              <Link
+                href="/"
+                className="w-full py-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] flex items-center justify-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Return to Student App</span>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          initialMode="signin"
+          onClose={() => setIsAuthModalOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  const allContent = [...lessons, ...manners, ...games];
+  const filteredContent = allContent.filter(
+    (c) => contentCategoryFilter === 'all' || c.category === contentCategoryFilter
+  );
+
+  const filteredManners = manners.filter((m) => {
+    if (mannersLevelFilter !== 'all' && m.level !== mannersLevelFilter) return false;
+    if (mannersTierFilter === 'free' && m.isPremium) return false;
+    if (mannersTierFilter === 'premium' && !m.isPremium) return false;
+    if (
+      searchManners.trim() &&
+      !m.title.toLowerCase().includes(searchManners.toLowerCase()) &&
+      !m.topic.toLowerCase().includes(searchManners.toLowerCase()) &&
+      !m.description.toLowerCase().includes(searchManners.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredGames = games.filter((g) => {
+    if (gamesLevelFilter !== 'all' && g.level !== gamesLevelFilter) return false;
+    if (gamesTierFilter === 'free' && g.isPremium) return false;
+    if (gamesTierFilter === 'premium' && !g.isPremium) return false;
+    if (
+      searchGames.trim() &&
+      !g.title.toLowerCase().includes(searchGames.toLowerCase()) &&
+      !g.topic.toLowerCase().includes(searchGames.toLowerCase()) &&
+      !g.description.toLowerCase().includes(searchGames.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredRequests = requests.filter(
+    (r) => requestFilter === 'all' || r.status === requestFilter
+  );
+  const pendingRequestsCount = requests.filter((r) => r.status === 'pending').length;
+
+  const filteredPayments = payments.filter(
+    (p) => paymentFilter === 'all' || p.status === paymentFilter
+  );
+
+  const filteredUsers = users.filter(
+    (u) =>
+      u.displayName.toLowerCase().includes(searchUser.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchUser.toLowerCase())
+  );
+
+  const filteredLogs = logs.filter(
+    (l) =>
+      l.details.toLowerCase().includes(searchLog.toLowerCase()) ||
+      l.actorName.toLowerCase().includes(searchLog.toLowerCase()) ||
+      l.affectedRecord.toLowerCase().includes(searchLog.toLowerCase())
+  );
+
+  const confirmDeleteContent = () => {
+    if (!deletingContentItem || !currentUser) return;
+    setIsDeletingContent(true);
+    const itemToDelete = deletingContentItem;
+    try {
+      FirebaseReadyService.deleteContent(itemToDelete.id, currentUser);
+      refreshLocalSnapshots();
+      setDeletingContentItem(null);
+      addToast('success', 'Content Deleted', `Removed "${itemToDelete.title}" from catalog.`);
+    } catch {
+      setDeletingContentItem(null);
+      addToast('warning', 'Content Removed', `Removed "${itemToDelete.title}".`);
+    } finally {
+      setIsDeletingContent(false);
+    }
+  };
+
+  const handleSyncFirestore = async () => {
+    setIsSyncingFirestore(true);
+    try {
+      await FirebaseReadyService.syncWithFirestore();
+      refreshLocalSnapshots();
+      addToast('success', 'Firestore Synced', 'All collections refreshed from Cloud Firestore.');
+    } catch {
+      addToast('error', 'Sync Failed', 'Could not refresh from Cloud Firestore.');
+    } finally {
+      setIsSyncingFirestore(false);
+    }
+  };
+
+  const handleSeedFirestore = async () => {
+    setIsSyncingFirestore(true);
+    try {
+      const res = await FirestoreService.seedAllCollectionsIfEmpty();
+      await FirebaseReadyService.syncWithFirestore();
+      refreshLocalSnapshots();
+      if (res.seeded) {
+        addToast('success', 'Curriculum Seeded', 'Uploaded lessons, catalog items, and user records.');
+      } else {
+        addToast('info', 'Already Seeded', 'Cloud Firestore already contains active documents.');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to seed Cloud Firestore.';
+      addToast('error', 'Seed Error', msg);
+    } finally {
+      setIsSyncingFirestore(false);
+    }
+  };
+
+  const handleTogglePublish = (item: ContentItem) => {
+    if (!currentUser) return;
+    const updated = { ...item, published: !item.published };
+    FirebaseReadyService.addOrUpdateContent(updated, currentUser);
+    refreshLocalSnapshots();
+    addToast('success', updated.published ? 'Published' : 'Moved to Draft');
+  };
+
+  const handleTogglePremium = (item: ContentItem) => {
+    if (!currentUser) return;
+    const updated = { ...item, isPremium: !item.isPremium };
+    FirebaseReadyService.addOrUpdateContent(updated, currentUser);
+    refreshLocalSnapshots();
+    addToast('info', updated.isPremium ? 'Marked as Premium' : 'Marked as Free Preview');
+  };
+
+  const handleSaveContent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !editingItem?.title) return;
+
+    const cat = editingItem.category || 'video_lesson';
+    const parsedVideo = parseVideoSource(editingItem.mediaUrl);
+    const defaultThumbnail =
+      cat === 'good_manners'
+        ? '/images/category_good_manners.jpg'
+        : cat === 'learning_game'
+        ? '/images/category_learning_games.jpg'
+        : parsedVideo.thumbnailUrl || '/images/category_video_lessons.jpg';
+
+    const completeItem: ContentItem = {
+      id: editingItem.id || `item-${Date.now().toString().slice(-4)}`,
+      title: editingItem.title.trim(),
+      slug: editingItem.title.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/(^-|-$)/g, ''),
+      description: editingItem.description || '',
+      category: cat,
+      thumbnail: editingItem.thumbnail || defaultThumbnail,
+      mediaUrl: parsedVideo.originalUrl || editingItem.mediaUrl?.trim() || '',
+      isPremium: !!editingItem.isPremium,
+      level: editingItem.level || 'Beginner',
+      durationMinutes: editingItem.durationMinutes || 8,
+      published: editingItem.published ?? true,
+      topic: editingItem.topic || 'General Learning',
+      objectives: editingItem.objectives || ['Understand core principles and practice'],
+      notes: editingItem.notes || ['Practice pronunciation and manners daily'],
+      practicalExamples: editingItem.practicalExamples,
+      reflectionQuestions: editingItem.reflectionQuestions,
+      quizQuestions: editingItem.quizQuestions,
+      createdAt: editingItem.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      viewCount: editingItem.viewCount || 0,
+    };
+
+    FirebaseReadyService.addOrUpdateContent(completeItem, currentUser);
+    refreshLocalSnapshots();
+    setIsContentModalOpen(false);
+    setEditingItem(null);
+    addToast('success', 'Content Saved', `Updated "${completeItem.title}"`);
+  };
+
+  const handleReview = (status: 'approved' | 'declined') => {
+    if (!reviewingRequest || !currentUser) return;
+    FirebaseReadyService.reviewAccessRequest(reviewingRequest.id, status, currentUser, reviewNotes);
+    refreshLocalSnapshots();
+    setIsReviewModalOpen(false);
+    setReviewingRequest(null);
+    setReviewNotes('');
+    addToast('success', `Request ${status.toUpperCase()}`, `${reviewingRequest.id} is now ${status}.`);
+  };
+
+  const handleSendInvite = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !isOwner) return;
+    if (!inviteEmail.trim() || !inviteEmail.includes('@')) {
+      addToast('error', 'Invalid Email', 'Please provide a valid staff email.');
+      return;
+    }
+
+    FirebaseReadyService.inviteStaff(inviteEmail.trim(), inviteRole, currentUser);
+    refreshLocalSnapshots();
+    setIsStaffModalOpen(false);
+    setInviteEmail('');
+    addToast('success', 'Invitation Sent', `Invited ${inviteEmail} as ${inviteRole.replace('_', ' ')}.`);
+  };
+
+  const handleRevokeStaff = (id: string) => {
+    if (!currentUser || !isOwner) return;
+    FirebaseReadyService.revokeStaffInvitation(id, currentUser);
+    refreshLocalSnapshots();
+    addToast('warning', 'Invitation Revoked');
+  };
+
+  const handleToggleUserStatus = (u: User) => {
+    if (!currentUser || !isOwner) return;
+    if (u.id === currentUser.id) return;
+    const nextStatus = u.status === 'active' ? 'suspended' : 'active';
+    FirebaseReadyService.updateUserStatus(u.id, nextStatus, currentUser);
+    refreshLocalSnapshots();
+    addToast('info', `User ${nextStatus === 'active' ? 'Activated' : 'Suspended'}`);
+  };
+
+  const handleUpdateUserRole = (u: User, nextRole: Role) => {
+    if (!currentUser || !isOwner) return;
+    if (u.id === currentUser.id || u.role === nextRole) return;
+    FirebaseReadyService.updateUserRole(u.id, nextRole, currentUser);
+    refreshLocalSnapshots();
+    addToast('success', 'Role Updated', `${u.displayName} is now ${nextRole.replace('_', ' ')}.`);
+  };
+
+  const handlePaymentAction = (paymentId: string, status: 'verified' | 'failed') => {
+    if (!currentUser || !isFinance) return;
+    FirebaseReadyService.updatePaymentStatus(paymentId, status, currentUser);
+    refreshLocalSnapshots();
+    addToast(
+      status === 'verified' ? 'success' : 'warning',
+      status === 'verified' ? 'Payment Verified' : 'Payment Marked Failed'
+    );
+  };
+
+  const switchSection = (section: AdminSection) => {
+    soundFx.playClick();
+    setActiveSection(section);
+    setIsMobileMoreOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Build visible nav items based on RBAC
+  const navItems: {
+    id: AdminSection;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+    accent: string;
+    activeClass: string;
+    count?: number;
+  }[] = [
+    {
+      id: 'overview',
+      label: 'Overview',
+      icon: LayoutDashboard,
+      accent: 'text-[#6D28D9]',
+      activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+    },
+    ...(isContentManager
+      ? [
+          {
+            id: 'course_lessons' as AdminSection,
+            label: 'Curriculum',
+            icon: GraduationCap,
+            accent: 'text-[#0284C7]',
+            activeClass: 'bg-[#E0F2FE] border-[#7DD3FC] text-[#0369A1]',
+          },
+          {
+            id: 'content' as AdminSection,
+            label: 'Catalog & Videos',
+            icon: Film,
+            accent: 'text-[#6D28D9]',
+            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            count: allContent.length,
+          },
+          {
+            id: 'good_manners' as AdminSection,
+            label: 'Good Manners',
+            icon: Heart,
+            accent: 'text-[#E11D48]',
+            activeClass: 'bg-[#FFE4E6] border-[#FDA4AF] text-[#BE123C]',
+            count: manners.length,
+          },
+          {
+            id: 'games' as AdminSection,
+            label: 'Games Lab',
+            icon: Gamepad2,
+            accent: 'text-[#059669]',
+            activeClass: 'bg-[#D1FAE5] border-[#6EE7B7] text-[#047857]',
+            count: games.length,
+          },
+        ]
+      : []),
+    {
+      id: 'requests',
+      label: 'Access Requests',
+      icon: FileCheck,
+      accent: 'text-[#D97706]',
+      activeClass: 'bg-[#FEF3C7] border-[#FCD34D] text-[#B45309]',
+      count: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
+    },
+    ...(isFinance
+      ? [
+          {
+            id: 'payments' as AdminSection,
+            label: 'Payments',
+            icon: CreditCard,
+            accent: 'text-[#059669]',
+            activeClass: 'bg-[#D1FAE5] border-[#6EE7B7] text-[#047857]',
+          },
+        ]
+      : []),
+    ...(isOwner
+      ? [
+          {
+            id: 'users' as AdminSection,
+            label: 'Users',
+            icon: Users,
+            accent: 'text-[#6D28D9]',
+            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+          },
+          {
+            id: 'staff' as AdminSection,
+            label: 'Staff Team',
+            icon: UserCheck,
+            accent: 'text-[#0284C7]',
+            activeClass: 'bg-[#E0F2FE] border-[#7DD3FC] text-[#0369A1]',
+          },
+        ]
+      : []),
+    {
+      id: 'logs',
+      label: 'Audit Logs',
+      icon: History,
+      accent: 'text-[#6B607C]',
+      activeClass: 'bg-[#F0EDF8] border-[#D8D0E8] text-[#1E162B]',
+    },
+  ];
+
+  const primaryMobileIds: AdminSection[] = ['overview', 'course_lessons', 'content', 'requests'];
+  const mobilePrimaryItems = navItems.filter((item) => primaryMobileIds.includes(item.id)).slice(0, 4);
+  const mobileMoreItems = navItems.filter(
+    (item) => !mobilePrimaryItems.some((m) => m.id === item.id)
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F6F4FB] text-[#1E162B] flex flex-row font-sans antialiased">
+      {/* 1. Desktop Persistent Admin App Rail */}
+      <aside className="hidden md:flex flex-col w-20 lg:w-64 bg-white border-r border-[#E4DFEF] h-screen sticky top-0 shrink-0 select-none z-30">
+        <div className="p-3 lg:px-5 lg:py-4 flex items-center justify-center lg:justify-between border-b border-[#F0EDF8]">
+          <button
+            onClick={() => switchSection('overview')}
+            className="flex items-center gap-2.5 text-left cursor-pointer"
+          >
+            <AppMascot mood="happy" size="sm" />
+            <div className="hidden lg:block min-w-0">
+              <div className="font-display font-extrabold text-base tracking-tight text-[#6D28D9] leading-none">
+                Admin Console
+              </div>
+              <div className="text-[11px] font-medium text-[#6B607C] mt-0.5 capitalize truncate">
+                {role.replace('_', ' ')}
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <nav className="flex-1 px-2.5 lg:px-3.5 py-3.5 space-y-1 overflow-y-auto no-scrollbar">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => switchSection(item.id)}
+                title={item.label}
+                className={`w-full flex items-center justify-center lg:justify-between gap-2.5 px-2.5 lg:px-3.5 py-2.5 rounded-2xl border-2 text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
+                  isActive
+                    ? item.activeClass
+                    : 'border-transparent text-[#6B607C] hover:bg-[#F6F4FB] hover:text-[#1E162B]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Icon className={`w-4.5 h-4.5 shrink-0 ${isActive ? '' : item.accent}`} />
+                  <span className="hidden lg:inline truncate">{item.label}</span>
+                </div>
+                {item.count !== undefined && (
+                  <span className="hidden lg:inline font-mono tabular-nums text-[11px] opacity-80">
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-2.5 lg:p-3.5 border-t border-[#F0EDF8] space-y-2">
+          <div className="hidden lg:flex items-center gap-2.5 px-2 py-1.5">
+            <div className="w-8 h-8 rounded-xl bg-[#6D28D9] text-white flex items-center justify-center font-display font-bold text-xs shrink-0">
+              {currentUser?.displayName?.[0]?.toUpperCase() || 'A'}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#1E162B] truncate">
+                {currentUser?.displayName}
+              </div>
+              <div className="text-[10px] text-[#6B607C] truncate">{currentUser?.email}</div>
+            </div>
+          </div>
+
+          {onBackToApp ? (
+            <button
+              onClick={onBackToApp}
+              className="w-full py-2.5 px-3 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9]" />
+              <span className="hidden lg:inline">Student App</span>
+            </button>
+          ) : (
+            <Link
+              href="/"
+              className="w-full py-2.5 px-3 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9]" />
+              <span className="hidden lg:inline">Student App</span>
+            </Link>
+          )}
+        </div>
+      </aside>
+
+      {/* 2. Main Admin Viewport */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+        {/* Sticky 3-Zone Top Bar */}
+        <header className="sticky top-0 z-30 h-14 bg-[#F6F4FB]/92 backdrop-blur-md border-b border-[#E4DFEF] px-3.5 sm:px-6 flex items-center justify-between gap-2 select-none">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              className="md:hidden w-9 h-9 rounded-xl bg-white border border-[#E4DFEF] flex items-center justify-center text-[#6D28D9] shrink-0 active:scale-95"
+              title="Return to Student App"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div className="min-w-0 flex items-center gap-1.5 text-sm sm:text-base font-display font-extrabold text-[#1E162B] truncate">
+              <span className="hidden sm:inline text-[#6B607C] font-semibold">Admin</span>
+              <span className="hidden sm:inline text-[#6B607C]">/</span>
+              <span className="truncate">{SECTION_LABELS[activeSection]}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={handleSyncFirestore}
+              disabled={isSyncingFirestore}
+              className="h-9 px-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] border border-[#E4DFEF] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+              title="Sync Firestore collections"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#6D28D9] ${isSyncingFirestore ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Sync</span>
+            </button>
+
+            {isOwner && (
+              <button
+                onClick={handleSeedFirestore}
+                disabled={isSyncingFirestore}
+                className="h-9 px-3 bg-[#6D28D9] hover:bg-[#5B21B6] text-white rounded-xl text-xs font-bold border-b-2 border-[#4C1D95] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Seed Data</span>
+              </button>
+            )}
+
+            <Link
+              href="/"
+              className="hidden sm:inline-flex md:hidden h-9 px-3 bg-white border border-[#E4DFEF] rounded-xl text-xs font-bold text-[#6D28D9] items-center gap-1.5 whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>App</span>
+            </Link>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace Content */}
+        <main className="flex-1 p-3.5 sm:p-6 pb-24 md:pb-10 max-w-6xl w-full mx-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeSection}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+            >
+              {/* SECTION 1: OVERVIEW */}
+              {activeSection === 'overview' && (
+                <div className="space-y-5">
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+                        <Database className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-display font-extrabold text-sm sm:text-base text-[#1E162B]">
+                          Cloud Firestore Connected
+                        </div>
+                        <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                          8 collections live · Real-time school sync active
+                        </div>
+                      </div>
+                    </div>
+
+                    {isContentManager && (
+                      <button
+                        onClick={() => switchSection('course_lessons')}
+                        className="px-4 py-2.5 min-h-[42px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <GraduationCap className="w-4 h-4" />
+                        <span>Manage Curriculum</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 4 Metric Cards */}
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                        <span>Learners</span>
+                        <Users className="w-4 h-4 text-[#6D28D9]" />
+                      </div>
+                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
+                        {users.length}
+                      </div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Active profiles</div>
+                    </div>
+
+                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                        <span>Video Lessons</span>
+                        <Film className="w-4 h-4 text-[#0284C7]" />
+                      </div>
+                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
+                        {lessons.filter((l) => l.published).length}
+                      </div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Published items</div>
+                    </div>
+
+                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                        <span>Good Manners</span>
+                        <Heart className="w-4 h-4 text-[#E11D48]" />
+                      </div>
+                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
+                        {manners.filter((m) => m.published).length}
+                      </div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Etiquette guides</div>
+                    </div>
+
+                    <button
+                      onClick={() => switchSection('requests')}
+                      className="p-4 bg-white hover:border-[#F59E0B] rounded-2xl border border-[#E4DFEF] text-left transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                        <span>Pending Requests</span>
+                        <FileCheck className="w-4 h-4 text-[#F59E0B]" />
+                      </div>
+                      <div className="font-display font-extrabold text-2xl text-[#D97706] mt-1.5 font-mono tabular-nums">
+                        {pendingRequestsCount}
+                      </div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Tap to review</div>
+                    </button>
+                  </div>
+
+                  {/* Catalog Summary + Activity Stream */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div className="p-5 bg-white rounded-3xl border border-[#E4DFEF] space-y-3">
+                      <h2 className="font-display font-bold text-sm text-[#1E162B]">
+                        Catalog Breakdown
+                      </h2>
+                      <div className="divide-y divide-[#F0EDF8] text-xs">
+                        <div className="py-2.5 flex justify-between items-center">
+                          <span className="text-[#6B607C]">Video Lessons</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{lessons.length}</span>
+                        </div>
+                        <div className="py-2.5 flex justify-between items-center">
+                          <span className="text-[#6B607C]">Good Manners</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{manners.length}</span>
+                        </div>
+                        <div className="py-2.5 flex justify-between items-center">
+                          <span className="text-[#6B607C]">Interactive Games</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{games.length}</span>
+                        </div>
+                        <div className="py-2.5 flex justify-between items-center">
+                          <span className="text-[#6B607C]">Free Previews</span>
+                          <span className="font-bold font-mono tabular-nums text-[#059669]">
+                            {allContent.filter((c) => !c.isPremium).length}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-2 p-5 bg-white rounded-3xl border border-[#E4DFEF] space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="font-display font-bold text-sm text-[#1E162B]">
+                          Recent Activity
+                        </h2>
+                        <button
+                          onClick={() => switchSection('logs')}
+                          className="text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                        >
+                          View All
+                        </button>
+                      </div>
+                      <div className="divide-y divide-[#F0EDF8]">
+                        {logs.slice(0, 5).map((log) => (
+                          <div key={log.id} className="py-2.5 flex items-start gap-3 text-xs">
+                            <div className="w-8 h-8 rounded-xl bg-[#F6F4FB] text-[#6D28D9] flex items-center justify-center shrink-0 mt-0.5">
+                              <History className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-[#1E162B] truncate">{log.actorName}</span>
+                                <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] shrink-0">
+                                  {new Date(log.timestamp).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#6B607C] mt-0.5 line-clamp-1">{log.details}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 2: SCHOOL COURSE LESSONS */}
+              {activeSection === 'course_lessons' && isContentManager && (
+                <CourseLessonsAdminTab currentUser={currentUser} addToast={addToast} />
+              )}
+
+              {/* SECTION 3: CATALOG & VIDEO LESSONS */}
+              {activeSection === 'content' && isContentManager && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Catalog & Video Library
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Create and publish standalone video lessons (with YouTube links), manners modules, and games.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setEditingItem({
+                          title: '',
+                          category: 'video_lesson',
+                          level: 'Beginner',
+                          durationMinutes: 8,
+                          published: true,
+                          isPremium: false,
+                          topic: 'Grammar',
+                          description: '',
+                          mediaUrl: '',
+                        });
+                        setIsContentModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Catalog Item</span>
+                    </button>
+                  </div>
+
+                  {/* Category Tabs */}
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    {(['all', 'video_lesson', 'good_manners', 'learning_game'] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => setContentCategoryFilter(cat)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          contentCategoryFilter === cat
+                            ? 'bg-[#6D28D9] text-white'
+                            : 'bg-white border border-[#E4DFEF] text-[#6B607C] hover:text-[#1E162B]'
+                        }`}
+                      >
+                        {cat === 'all'
+                          ? 'All Items'
+                          : cat === 'video_lesson'
+                          ? 'Video Lessons'
+                          : cat === 'good_manners'
+                          ? 'Good Manners'
+                          : 'Games'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
+                    <div className="divide-y divide-[#F0EDF8] text-xs">
+                      {filteredContent.map((item) => {
+                        const vidSrc = parseVideoSource(item.mediaUrl);
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="text-[11px] font-semibold text-[#6B607C] capitalize">
+                                {item.category.replace('_', ' ')} · {item.level} · {item.durationMinutes}m
+                                {item.category === 'video_lesson' && vidSrc.type === 'youtube' && (
+                                  <span className="text-[#E11D48] font-bold"> · YouTube</span>
+                                )}
+                              </div>
+                              <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                                {item.title}
+                              </div>
+                              <div className="text-[11px] text-[#6B607C] truncate">{item.topic}</div>
+                            </div>
+
+                            <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => handleTogglePremium(item)}
+                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                    item.isPremium
+                                      ? 'bg-[#FEF3C7] text-[#B45309]'
+                                      : 'bg-[#D1FAE5] text-[#047857]'
+                                  }`}
+                                >
+                                  {item.isPremium ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                                  <span>{item.isPremium ? 'Premium' : 'Free'}</span>
+                                </button>
+
+                                <button
+                                  onClick={() => handleTogglePublish(item)}
+                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
+                                    item.published
+                                      ? 'bg-[#EDE9FE] text-[#5B21B6]'
+                                      : 'bg-[#F6F4FB] text-[#6B607C]'
+                                  }`}
+                                >
+                                  {item.published ? 'Published' : 'Draft'}
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => {
+                                    setEditingItem(item);
+                                    setIsContentModalOpen(true);
+                                  }}
+                                  className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl flex items-center justify-center cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => setDeletingContentItem(item)}
+                                  className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] hover:bg-rose-50 rounded-xl flex items-center justify-center cursor-pointer"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 4: GOOD MANNERS */}
+              {activeSection === 'good_manners' && isContentManager && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Good Manners & Etiquette
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Manage character education, polite speech, and etiquette guides.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setEditingItem({
+                          title: '',
+                          category: 'good_manners',
+                          level: 'Beginner',
+                          durationMinutes: 10,
+                          published: true,
+                          isPremium: false,
+                          topic: 'Social Etiquette & Courtesy',
+                          description: '',
+                        });
+                        setIsContentModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 min-h-[44px] bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold rounded-2xl border-b-4 border-rose-900 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Manners Topic</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search manners..."
+                        value={searchManners}
+                        onChange={(e) => setSearchManners(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                      />
+                    </div>
+                    <select
+                      value={mannersLevelFilter}
+                      onChange={(e) => setMannersLevelFilter(e.target.value as 'all' | LearningLevel)}
+                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                    >
+                      <option value="all">All Levels</option>
+                      <option value="Beginner">Beginner</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced">Advanced</option>
+                    </select>
+                    <select
+                      value={mannersTierFilter}
+                      onChange={(e) => setMannersTierFilter(e.target.value as 'all' | 'free' | 'premium')}
+                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                    >
+                      <option value="all">All Tiers</option>
+                      <option value="free">Free</option>
+                      <option value="premium">Premium</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredManners.map((item) => (
+                      <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-semibold text-[#6B607C]">
+                            {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
+                          </div>
+                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                            {item.title}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => handleTogglePublish(item)}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
+                              item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                            }`}
+                          >
+                            {item.published ? 'Published' : 'Draft'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingItem(item);
+                              setIsContentModalOpen(true);
+                            }}
+                            className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setDeletingContentItem(item)}
+                            className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 5: LEARNING GAMES */}
+              {activeSection === 'games' && isContentManager && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Games Lab Management
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Manage interactive phonics challenges, grammar quizzes, and spelling games.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setEditingItem({
+                          title: '',
+                          category: 'learning_game',
+                          level: 'Beginner',
+                          durationMinutes: 10,
+                          published: true,
+                          isPremium: false,
+                          topic: 'Vocabulary & Memory',
+                          description: '',
+                        });
+                        setIsContentModalOpen(true);
+                      }}
+                      className="px-4 py-2.5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-2xl border-b-4 border-[#047857] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Game</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search games..."
+                        value={searchGames}
+                        onChange={(e) => setSearchGames(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                      />
+                    </div>
+                    <select
+                      value={gamesLevelFilter}
+                      onChange={(e) => setGamesLevelFilter(e.target.value as 'all' | LearningLevel)}
+                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                    >
+                      <option value="all">All Levels</option>
+                      <option value="Beginner">Beginner</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Advanced">Advanced</option>
+                    </select>
+                    <select
+                      value={gamesTierFilter}
+                      onChange={(e) => setGamesTierFilter(e.target.value as 'all' | 'free' | 'premium')}
+                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                    >
+                      <option value="all">All Tiers</option>
+                      <option value="free">Free</option>
+                      <option value="premium">Premium</option>
+                    </select>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredGames.map((item) => (
+                      <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-semibold text-[#6B607C]">
+                            {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
+                          </div>
+                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                            {item.title}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            onClick={() => handleTogglePublish(item)}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
+                              item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                            }`}
+                          >
+                            {item.published ? 'Published' : 'Draft'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingItem(item);
+                              setIsContentModalOpen(true);
+                            }}
+                            className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setDeletingContentItem(item)}
+                            className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 6: ACCESS REQUESTS */}
+              {activeSection === 'requests' && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Pay Later Access Queue
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Review and approve student access applications.
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+                      {(['all', 'pending', 'approved', 'declined'] as const).map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setRequestFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                            requestFilter === st
+                              ? 'bg-[#6D28D9] text-white'
+                              : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredRequests.map((req) => (
+                      <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-display font-bold text-sm text-[#1E162B]">{req.userName}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
+                                req.status === 'approved'
+                                  ? 'bg-[#D1FAE5] text-[#047857]'
+                                  : req.status === 'declined'
+                                  ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                  : 'bg-[#FEF3C7] text-[#B45309]'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                            {req.userEmail} · {req.contentTitle}
+                          </div>
+                          {req.message && (
+                            <p className="text-xs text-[#1E162B] italic line-clamp-1">&ldquo;{req.message}&rdquo;</p>
+                          )}
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setReviewingRequest(req);
+                            setReviewNotes(req.reviewNotes || '');
+                            setIsReviewModalOpen(true);
+                          }}
+                          className="px-4 py-2 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] font-bold rounded-xl text-xs shrink-0 self-start sm:self-center cursor-pointer"
+                        >
+                          Review
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 7: PAYMENTS */}
+              {activeSection === 'payments' && isFinance && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Payment Records
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Verified receipts and subscription logs.
+                      </p>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {(['all', 'verified', 'pending', 'failed'] as const).map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setPaymentFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                            paymentFilter === st
+                              ? 'bg-[#6D28D9] text-white'
+                              : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-[#FAF9FD] border-b border-[#E4DFEF] text-[#6B607C] font-bold">
+                          <tr>
+                            <th className="py-3 px-4">Student</th>
+                            <th className="py-3 px-3">Ref</th>
+                            <th className="py-3 px-3">Amount</th>
+                            <th className="py-3 px-3">Status</th>
+                            <th className="py-3 px-3">Date</th>
+                            <th className="py-3 px-4 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F0EDF8]">
+                          {filteredPayments.map((p) => (
+                            <tr key={p.id} className="hover:bg-[#FAF9FD]">
+                              <td className="py-3 px-4">
+                                <div className="font-bold text-[#1E162B]">{p.userName}</div>
+                                <div className="text-[11px] text-[#6B607C]">{p.userEmail}</div>
+                              </td>
+                              <td className="py-3 px-3 font-mono text-[#6B607C]">{p.providerRef}</td>
+                              <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#1E162B]">
+                                ${p.amount.toFixed(2)} {p.currency}
+                              </td>
+                              <td className="py-3 px-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
+                                    p.status === 'verified'
+                                      ? 'bg-[#D1FAE5] text-[#047857]'
+                                      : p.status === 'failed'
+                                      ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                      : 'bg-[#FEF3C7] text-[#B45309]'
+                                  }`}
+                                >
+                                  {p.status}
+                                </span>
+                              </td>
+                              <td suppressHydrationWarning className="py-3 px-3 font-mono text-[#6B607C]">
+                                {new Date(p.createdAt).toLocaleDateString()}
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                {p.status === 'pending' ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => handlePaymentAction(p.id, 'verified')}
+                                      className="px-2.5 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#047857] font-bold text-[11px] cursor-pointer"
+                                    >
+                                      Verify
+                                    </button>
+                                    <button
+                                      onClick={() => handlePaymentAction(p.id, 'failed')}
+                                      className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#BE123C] font-bold text-[11px] cursor-pointer"
+                                    >
+                                      Fail
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-[#6B607C] capitalize">{p.provider.replace('_', ' ')}</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 8: USERS */}
+              {activeSection === 'users' && isOwner && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        User Accounts
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">Manage registered learners, permissions, and account access.</p>
+                    </div>
+                    <div className="relative sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchUser}
+                        onChange={(e) => setSearchUser(e.target.value)}
+                        placeholder="Search name or email..."
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-[#E4DFEF] rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredUsers.map((u) => {
+                      const isSelf = u.id === currentUser?.id;
+                      return (
+                        <div key={u.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                              {u.displayName} {isSelf && <span className="text-[11px] font-semibold text-[#6D28D9]">(You)</span>}
+                            </div>
+                            <div className="text-[11px] text-[#6B607C] truncate">
+                              {u.email} · <span className="capitalize font-semibold">{u.role.replace('_', ' ')}</span> ·{' '}
+                              <span className={u.status === 'active' ? 'text-[#059669] font-bold' : 'text-[#E11D48] font-bold'}>
+                                {u.status}
+                              </span>
+                            </div>
+                          </div>
+                          {!isSelf && (
+                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                              <select
+                                value={u.role}
+                                onChange={(e) => handleUpdateUserRole(u, e.target.value as Role)}
+                                aria-label={`Role for ${u.displayName}`}
+                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] text-[#1E162B] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9]"
+                              >
+                                <option value="student">Student</option>
+                                <option value="content_manager">Content Manager</option>
+                                <option value="customer_support">Customer Support</option>
+                                <option value="payment_manager">Payment Manager</option>
+                                <option value="owner">Owner (Full Admin)</option>
+                              </select>
+                              <button
+                                onClick={() => handleToggleUserStatus(u)}
+                                className="px-3 py-1.5 rounded-xl bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#6D28D9] font-bold text-xs shrink-0 cursor-pointer"
+                              >
+                                {u.status === 'active' ? 'Suspend' : 'Activate'}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 9: STAFF INVITATIONS */}
+              {activeSection === 'staff' && isOwner && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Staff Team
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">Invite educators, support, and payment managers.</p>
+                    </div>
+                    <button
+                      onClick={() => setIsStaffModalOpen(true)}
+                      className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Invite Staff</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {staff.map((inv) => (
+                      <div key={inv.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div className="min-w-0">
+                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">{inv.email}</div>
+                          <div className="text-[11px] text-[#6B607C] capitalize">
+                            {inv.role.replace('_', ' ')} · {inv.status}
+                          </div>
+                        </div>
+                        {inv.status === 'pending' && (
+                          <button
+                            onClick={() => handleRevokeStaff(inv.id)}
+                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#E11D48] font-bold text-xs shrink-0 cursor-pointer"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 10: AUDIT LOGS */}
+              {activeSection === 'logs' && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Audit Activity Logs
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">Chronological log of admin actions and reviews.</p>
+                    </div>
+                    <div className="relative sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchLog}
+                        onChange={(e) => setSearchLog(e.target.value)}
+                        placeholder="Search logs..."
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-[#E4DFEF] rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredLogs.map((log) => (
+                      <div key={log.id} className="p-3.5 sm:p-4 space-y-1 hover:bg-[#FAF9FD]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display font-bold text-sm text-[#1E162B]">
+                            {log.actorName}{' '}
+                            <span className="text-[11px] font-mono text-[#6D28D9]">· {log.actionType}</span>
+                          </span>
+                          <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] shrink-0">
+                            {new Date(log.timestamp).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[#6B607C]">{log.details}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {/* 3. Mobile Persistent Bottom Navigation Dock */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4DFEF] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] select-none">
+        <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+          {mobilePrimaryItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => switchSection(item.id)}
+                className="flex flex-col items-center justify-center py-1 min-h-[48px] rounded-xl transition-transform active:scale-95 cursor-pointer relative"
+              >
+                <div
+                  className={`px-2.5 py-1 rounded-xl transition-colors ${
+                    isActive ? 'bg-[#EDE9FE]' : 'bg-transparent'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${isActive ? item.accent : 'text-[#6B607C]'}`} />
+                </div>
+                <span
+                  className={`text-[10px] mt-0.5 font-bold truncate max-w-full ${
+                    isActive ? 'text-[#1E162B]' : 'text-[#6B607C]'
+                  }`}
+                >
+                  {item.id === 'course_lessons' ? 'Curriculum' : item.id === 'content' ? 'Catalog' : item.id === 'requests' ? 'Requests' : 'Overview'}
+                </span>
+                {item.id === 'requests' && pendingRequestsCount > 0 && (
+                  <span className="absolute top-1 right-3 px-1 min-w-[16px] h-4 rounded-full bg-[#F59E0B] text-white text-[9px] font-mono font-bold flex items-center justify-center">
+                    {pendingRequestsCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            onClick={() => {
+              soundFx.playClick();
+              setIsMobileMoreOpen(true);
+            }}
+            className="flex flex-col items-center justify-center py-1 min-h-[48px] rounded-xl transition-transform active:scale-95 cursor-pointer"
+          >
+            <div className="px-2.5 py-1 rounded-xl">
+              <MoreHorizontal className="w-5 h-5 text-[#6B607C]" />
+            </div>
+            <span className="text-[10px] mt-0.5 font-bold text-[#6B607C]">More</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Mobile "More" Admin Sections Sheet */}
+      {isMobileMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs"
+          onClick={() => setIsMobileMoreOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-white rounded-t-3xl border-t-2 border-[#E4DFEF] p-5 space-y-4 max-h-[80dvh] overflow-y-auto"
+          >
+            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full mx-auto" />
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+                More Admin Tools
+              </h3>
+              <button
+                onClick={() => setIsMobileMoreOpen(false)}
+                className="w-8 h-8 rounded-xl bg-[#F6F4FB] flex items-center justify-center text-[#6B607C]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {mobileMoreItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => switchSection(item.id)}
+                    className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-2.5 text-xs font-bold cursor-pointer ${
+                      isActive
+                        ? item.activeClass
+                        : 'bg-[#F6F4FB] border-[#E4DFEF] text-[#1E162B]'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${item.accent}`} />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <Link
+              href="/"
+              className="w-full py-3 bg-[#1E162B] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Return to Student App</span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Content Editor (with YouTube & MP4 mediaUrl input) */}
+      {isContentModalOpen && editingItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setIsContentModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] max-h-[92dvh] flex flex-col overflow-hidden"
+          >
+            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
+              <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+            </div>
+
+            <div className="px-5 py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] flex items-center justify-between">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+                {editingItem.id ? 'Edit Catalog Item' : 'Create Catalog Item'}
+              </h3>
+              <button
+                onClick={() => setIsContentModalOpen(false)}
+                className="w-8 h-8 rounded-xl hover:bg-[#F0EDF8] flex items-center justify-center text-[#6B607C] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveContent} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Title</label>
+                <input
+                  type="text"
+                  value={editingItem.title || ''}
+                  onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
+                  placeholder="e.g. Master Common Vowels"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  value={editingItem.description || ''}
+                  onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
+                  placeholder="Summary of what the learner will gain..."
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Category</label>
+                  <select
+                    value={editingItem.category || 'video_lesson'}
+                    onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value as ContentCategory })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  >
+                    <option value="video_lesson">Video Lesson</option>
+                    <option value="good_manners">Good Manners</option>
+                    <option value="learning_game">Learning Game</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Level</label>
+                  <select
+                    value={editingItem.level || 'Beginner'}
+                    onChange={(e) => setEditingItem({ ...editingItem, level: e.target.value as LearningLevel })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  >
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* YouTube or MP4 Video URL */}
+              <div className="space-y-2">
+                <label className="block font-bold text-[#1E162B]">
+                  YouTube Link or Video URL (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={editingItem.mediaUrl || ''}
+                  onChange={(e) => setEditingItem({ ...editingItem, mediaUrl: e.target.value })}
+                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                />
+                {editingItem.mediaUrl && editingItem.mediaUrl.trim() !== '' && (
+                  <div className="p-2.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] flex items-center gap-2.5">
+                    {parsedContentMediaSource.type === 'youtube' && parsedContentMediaSource.thumbnailUrl && (
+                      <div className="relative w-14 h-9 rounded-lg overflow-hidden shrink-0">
+                        <Image
+                          src={parsedContentMediaSource.thumbnailUrl}
+                          alt="YouTube preview"
+                          fill
+                          referrerPolicy="no-referrer"
+                          className="object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="min-w-0 text-[11px]">
+                      {parsedContentMediaSource.type === 'youtube' ? (
+                        <span className="font-bold text-[#059669] inline-flex items-center gap-1">
+                          <Youtube className="w-3.5 h-3.5 text-[#E11D48]" />
+                          YouTube Video Detected ({parsedContentMediaSource.videoId})
+                        </span>
+                      ) : parsedContentMediaSource.type === 'direct' ? (
+                        <span className="font-bold text-[#0284C7] inline-flex items-center gap-1">
+                          <Video className="w-3.5 h-3.5" />
+                          Direct Video Stream Detected
+                        </span>
+                      ) : (
+                        <span className="font-semibold text-amber-700">
+                          Paste a full YouTube URL or MP4 link
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Topic</label>
+                  <input
+                    type="text"
+                    value={editingItem.topic || ''}
+                    onChange={(e) => setEditingItem({ ...editingItem, topic: e.target.value })}
+                    placeholder="e.g. Phonics, Etiquette"
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Duration (Mins)</label>
+                  <input
+                    type="number"
+                    value={editingItem.durationMinutes || 8}
+                    onChange={(e) => setEditingItem({ ...editingItem, durationMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={editingItem.isPremium || false}
+                    onChange={(e) => setEditingItem({ ...editingItem, isPremium: e.target.checked })}
+                    className="rounded text-[#6D28D9]"
+                  />
+                  <span>Premium Access</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={editingItem.published ?? true}
+                    onChange={(e) => setEditingItem({ ...editingItem, published: e.target.checked })}
+                    className="rounded text-[#6D28D9]"
+                  />
+                  <span>Published</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 border-t border-[#F0EDF8]">
+                <button
+                  type="button"
+                  onClick={() => setIsContentModalOpen(false)}
+                  className="px-4 py-2.5 bg-[#F6F4FB] rounded-xl text-[#1E162B] font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Save Item</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Review Access Request */}
+      {isReviewModalOpen && reviewingRequest && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setIsReviewModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              Review Access Request
+            </h3>
+
+            <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs space-y-1">
+              <div><strong>Student:</strong> {reviewingRequest.userName} ({reviewingRequest.userEmail})</div>
+              <div><strong>Lesson:</strong> {reviewingRequest.contentTitle}</div>
+              <div><strong>Note:</strong> &ldquo;{reviewingRequest.message}&rdquo;</div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#1E162B] mb-1">Review Notes</label>
+              <textarea
+                rows={2}
+                value={reviewNotes}
+                onChange={(e) => setReviewNotes(e.target.value)}
+                placeholder="Reason or verification note..."
+                className="w-full text-xs p-2.5 border border-[#E4DFEF] rounded-xl"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsReviewModalOpen(false)}
+                className="px-3.5 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleReview('declined')}
+                className="px-3.5 py-2 bg-[#E11D48] hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Decline
+              </button>
+              <button
+                type="button"
+                onClick={() => handleReview('approved')}
+                className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Approve
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Invite Staff */}
+      {isStaffModalOpen && isOwner && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setIsStaffModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              Invite Staff Member
+            </h3>
+
+            <form onSubmit={handleSendInvite} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Staff Email</label>
+                <input
+                  type="email"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="colleague@gspeak.edu"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Role</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) =>
+                    setInviteRole(
+                      e.target.value as 'content_manager' | 'customer_support' | 'payment_manager'
+                    )
+                  }
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                >
+                  <option value="content_manager">Content Manager</option>
+                  <option value="customer_support">Customer Support Staff</option>
+                  <option value="payment_manager">Payment Manager</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsStaffModalOpen(false)}
+                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white rounded-xl text-xs font-bold cursor-pointer"
+                >
+                  Send Invite
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Delete Content Item Confirmation */}
+      {deletingContentItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setDeletingContentItem(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#E11D48] flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-display font-bold text-base text-[#1E162B]">Delete Content</h3>
+                <p className="text-xs text-[#6B607C] capitalize">
+                  {deletingContentItem.category.replace('_', ' ')}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#6B607C] leading-relaxed">
+              Permanently delete <strong className="text-[#1E162B]">&ldquo;{deletingContentItem.title}&rdquo;</strong> from the catalog?
+            </p>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isDeletingContent}
+                onClick={() => setDeletingContentItem(null)}
+                className="px-4 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingContent}
+                onClick={confirmDeleteContent}
+                className="px-4 py-2 bg-[#E11D48] hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingContent ? 'Deleting...' : 'Delete'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

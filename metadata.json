@@ -1,0 +1,6 @@
+{
+  "name": "G-Speak and Sound English",
+  "description": "Premier educational platform for children and English learners featuring video lessons, good manners education, and interactive games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
