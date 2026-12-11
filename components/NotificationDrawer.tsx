@@ -17,13 +17,11 @@ export default function NotificationDrawer({
   onClose,
   onOpenLesson,
 }: NotificationDrawerProps) {
-  const { currentUser } = useAuth();
+  const { currentUser, userAccessRequests } = useAuth();
 
   if (!isOpen) return null;
 
-  const myRequests = currentUser
-    ? FirebaseReadyService.getAccessRequests().filter((r) => r.userId === currentUser.id)
-    : [];
+  const myRequests = currentUser ? userAccessRequests : [];
 
   const recentLessons = FirebaseReadyService.getLessons().slice(0, 3);
 

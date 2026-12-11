@@ -15,44 +15,66 @@ import {
   AlertCircle,
   Youtube,
   Video,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { CourseLesson, SchoolClassId, TermId, User } from '@/lib/types';
-import { SCHOOL_CLASSES, COURSE_TERMS } from '@/lib/courseData';
+import {
+  SCHOOL_CLASSES,
+  COURSE_TERMS,
+  addCourseLessonToStore,
+  removeCourseLessonFromStore,
+  recordDeletedCourseLessonId,
+  getDeletedCourseLessonIds,
+} from '@/lib/courseData';
 import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
-import { FirestoreService } from '@/lib/firestoreService';
+import {
+  FirestoreService,
+  extractFriendlyFirestoreError,
+  sanitizeSafeUrl,
+} from '@/lib/firestoreService';
 import { parseVideoSource } from '@/lib/videoUtils';
 import LessonVideoPlayer from '@/components/LessonVideoPlayer';
 
 interface CourseLessonsAdminTabProps {
   currentUser: User | null;
   addToast: (type: 'success' | 'warning' | 'error' | 'info', title: string, message?: string) => void;
+  lessonsFromParent?: CourseLesson[];
 }
 
 export default function CourseLessonsAdminTab({
   currentUser,
   addToast,
+  lessonsFromParent,
 }: CourseLessonsAdminTabProps) {
-  const [lessons, setLessons] = useState<CourseLesson[]>(() =>
+  const [internalLessons, setInternalLessons] = useState<CourseLesson[]>(() =>
     FirebaseReadyService.getCourseLessons()
   );
 
-  // Sync latest lessons directly from Cloud Firestore on mount
+  // Use parent real-time stream if passed; otherwise maintain own real-time listener with cleanup
   useEffect(() => {
+    if (lessonsFromParent) return;
     let isMounted = true;
-    FirestoreService.getCourseLessons()
-      .then((firestoreLessons) => {
-        if (isMounted && firestoreLessons) {
-          FirebaseReadyService.saveCourseLessons(firestoreLessons);
-          setLessons(firestoreLessons);
+    const unsub = FirestoreService.subscribeToPublicCatalog(
+      true,
+      () => {},
+      (liveLessons) => {
+        if (isMounted) {
+          FirebaseReadyService.saveCourseLessons(liveLessons);
+          setInternalLessons(liveLessons);
         }
-      })
-      .catch((err) => {
-        console.warn('Could not load course lessons from Firestore:', err);
-      });
+      },
+      (err) => {
+        console.warn('Course lessons listener error:', err.message);
+      }
+    );
     return () => {
       isMounted = false;
+      unsub();
     };
-  }, []);
+  }, [lessonsFromParent]);
+
+  const lessons = lessonsFromParent ?? internalLessons;
 
   // Filters
   const [selectedClass, setSelectedClass] = useState<string>('all');
@@ -62,9 +84,11 @@ export default function CourseLessonsAdminTab({
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingLesson, setEditingLesson] = useState<Partial<CourseLesson> | null>(null);
+  const [editingLesson, setEditingLesson] = useState<CourseLesson | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [showVideoPreview, setShowVideoPreview] = useState(false);
+  const [togglingLessonId, setTogglingLessonId] = useState<string | null>(null);
 
   // In-App Delete Confirmation Modal State
   const [deletingLesson, setDeletingLesson] = useState<CourseLesson | null>(null);
@@ -93,22 +117,24 @@ export default function CourseLessonsAdminTab({
     [formData.videoUrl]
   );
 
-  const filteredLessons = lessons.filter((l) => {
-    if (selectedClass !== 'all' && l.classId !== selectedClass) return false;
-    if (selectedTerm !== 'all' && l.termId !== selectedTerm) return false;
-    if (selectedWeek !== 'all' && l.weekNumber !== Number(selectedWeek)) return false;
-    if (
-      searchQuery.trim() &&
-      !l.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-      !l.topic.toLowerCase().includes(searchQuery.toLowerCase())
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const filteredLessons = useMemo(() => {
+    return lessons.filter((l) => {
+      if (selectedClass !== 'all' && l.classId !== selectedClass) return false;
+      if (selectedTerm !== 'all' && l.termId !== selectedTerm) return false;
+      if (selectedWeek !== 'all' && l.weekNumber !== Number(selectedWeek)) return false;
+      if (
+        searchQuery.trim() &&
+        !l.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        !l.topic.toLowerCase().includes(searchQuery.toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [lessons, selectedClass, selectedTerm, selectedWeek, searchQuery]);
 
   const handleOpenCreateModal = () => {
-    const nextId = 'les-' + Date.now().toString().slice(-6);
+    const nextId = `les-${Date.now().toString().slice(-6)}`;
     setFormData({
       id: nextId,
       classId: (selectedClass !== 'all' ? selectedClass : 'reception-1') as SchoolClassId,
@@ -126,12 +152,14 @@ export default function CourseLessonsAdminTab({
       keyVocabularyText: 'Sound, Phonics, Articulation',
     });
     setEditingLesson(null);
+    setSaveError('');
     setShowVideoPreview(false);
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (lesson: CourseLesson) => {
     setEditingLesson(lesson);
+    setSaveError('');
     setFormData({
       id: lesson.id,
       classId: lesson.classId,
@@ -142,7 +170,7 @@ export default function CourseLessonsAdminTab({
       topic: lesson.topic,
       description: lesson.description,
       videoUrl: lesson.videoUrl || '',
-      thumbnail: lesson.thumbnail,
+      thumbnail: lesson.thumbnail || '/images/category_video_lessons.jpg',
       durationMinutes: lesson.durationMinutes,
       isPremium: lesson.isPremium,
       objectivesText: lesson.objectives?.join('\n') || '',
@@ -152,17 +180,100 @@ export default function CourseLessonsAdminTab({
     setIsModalOpen(true);
   };
 
+  const refreshLessonsFromServer = async () => {
+    try {
+      const fresh = await FirestoreService.getCourseLessons();
+      FirebaseReadyService.saveCourseLessons(fresh);
+      if (!lessonsFromParent) {
+        setInternalLessons(fresh);
+      }
+    } catch {
+      // Preserve last known consistent store if refresh also fails
+    }
+  };
+
+  const applySavedLessonLocally = (saved: CourseLesson) => {
+    const current = FirebaseReadyService.getCourseLessons();
+    const idx = current.findIndex((l) => l.id === saved.id);
+    const next = idx >= 0 ? current.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...current];
+    FirebaseReadyService.saveCourseLessons(next);
+    addCourseLessonToStore(saved);
+    if (!lessonsFromParent) {
+      setInternalLessons((prev) => {
+        const exists = prev.some((l) => l.id === saved.id);
+        return exists ? prev.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...prev];
+      });
+    }
+  };
+
+  const applyDeletedLessonLocally = (lessonId: string) => {
+    recordDeletedCourseLessonId(lessonId);
+    const deleted = getDeletedCourseLessonIds();
+    const next = FirebaseReadyService.getCourseLessons().filter(
+      (l) => l.id !== lessonId && !deleted.has(l.id)
+    );
+    FirebaseReadyService.saveCourseLessons(next);
+    removeCourseLessonFromStore(lessonId);
+    if (!lessonsFromParent) {
+      setInternalLessons((prev) => prev.filter((l) => l.id !== lessonId));
+    }
+  };
+
+  const handleTogglePremium = async (lesson: CourseLesson) => {
+    if (togglingLessonId) return;
+    if (!currentUser) {
+      addToast('error', 'Authentication Required', 'Please sign in as an authorized administrator.');
+      return;
+    }
+
+    setTogglingLessonId(lesson.id);
+    try {
+      const updated = await FirestoreService.saveCourseLessonTx(
+        { ...lesson, isPremium: !lesson.isPremium },
+        currentUser,
+        lesson.updatedAt
+      );
+      applySavedLessonLocally(updated);
+      addToast(
+        'success',
+        updated.isPremium ? 'Marked Premium' : 'Marked Free',
+        `"${updated.title}" access tier updated in Firestore.`
+      );
+    } catch (err) {
+      await refreshLessonsFromServer();
+      addToast('error', 'Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setTogglingLessonId(null);
+    }
+  };
+
   const handleSaveLesson = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser) return;
+    if (isSaving) return;
+    setSaveError('');
+
+    if (!currentUser) {
+      setSaveError('You must be signed in as an authorized administrator to save lessons.');
+      return;
+    }
 
     if (!formData.title.trim()) {
-      addToast('error', 'Title Required', 'Please enter a title for the video lesson.');
+      setSaveError('Please enter a title for the video lesson.');
       return;
     }
 
     setIsSaving(true);
     try {
+      const validatedVideoUrl = sanitizeSafeUrl(
+        parseVideoSource(formData.videoUrl).originalUrl || formData.videoUrl
+      );
+
+      const parsed = parseVideoSource(validatedVideoUrl);
+      const resolvedThumbnail =
+        formData.thumbnail.trim() && formData.thumbnail !== '/images/category_video_lessons.jpg'
+          ? sanitizeSafeUrl(formData.thumbnail)
+          : parsed.thumbnailUrl || '/images/category_video_lessons.jpg';
+
       const objectives = formData.objectivesText
         .split('\n')
         .map((s) => s.trim())
@@ -173,88 +284,87 @@ export default function CourseLessonsAdminTab({
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const parsed = parseVideoSource(formData.videoUrl);
-      const cleanVideoUrl = parsed.originalUrl || formData.videoUrl.trim();
-      const resolvedThumbnail =
-        formData.thumbnail.trim() && formData.thumbnail !== '/images/category_video_lessons.jpg'
-          ? formData.thumbnail.trim()
-          : parsed.thumbnailUrl || '/images/category_video_lessons.jpg';
-
       const targetLesson: CourseLesson = {
-        id: formData.id || 'les-' + Date.now().toString().slice(-6),
+        ...(editingLesson || {}),
+        id: formData.id || `les-${Date.now().toString().slice(-6)}`,
         classId: formData.classId,
         termId: formData.termId,
         weekNumber: Number(formData.weekNumber),
         lessonOrder: Number(formData.lessonOrder),
+        lessonNumber: Number(formData.lessonOrder),
         title: formData.title.trim(),
-        slug: formData.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        slug: formData.title
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, ''),
         topic: formData.topic.trim() || 'General English',
-        description: formData.description.trim() || 'Weekly school curriculum English video lesson.',
+        description:
+          formData.description.trim() || 'Weekly school curriculum English video lesson.',
         thumbnail: resolvedThumbnail,
-        videoUrl: cleanVideoUrl,
-        durationMinutes: Number(formData.durationMinutes) || 10,
-        durationSeconds: (Number(formData.durationMinutes) || 10) * 60,
+        videoUrl: validatedVideoUrl,
+        durationMinutes: Math.max(1, Number(formData.durationMinutes) || 10),
+        durationSeconds: Math.max(60, (Number(formData.durationMinutes) || 10) * 60),
         isPremium: formData.isPremium,
+        isPublished: true,
         objectives: objectives.length > 0 ? objectives : ['Master oral clarity and pronunciation.'],
         keyVocabulary,
         createdAt: editingLesson?.createdAt || new Date().toISOString(),
+        updatedAt: editingLesson?.updatedAt,
       };
 
-      FirebaseReadyService.addOrUpdateCourseLesson(targetLesson, currentUser);
-      setLessons(FirebaseReadyService.getCourseLessons());
-      setIsModalOpen(false);
+      const saved = await FirestoreService.saveCourseLessonTx(
+        targetLesson,
+        currentUser,
+        editingLesson?.updatedAt
+      );
 
-      await FirestoreService.saveCourseLesson(targetLesson);
+      applySavedLessonLocally(saved);
+      setIsModalOpen(false);
+      setEditingLesson(null);
 
       addToast(
         'success',
         editingLesson ? 'Lesson Updated' : 'Lesson Published',
-        `Saved for ${SCHOOL_CLASSES.find((c) => c.id === targetLesson.classId)?.name} · Week ${targetLesson.weekNumber}`
+        `Saved for ${SCHOOL_CLASSES.find((c) => c.id === saved.classId)?.name} · Week ${saved.weekNumber}`
       );
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not save to Firestore.';
-      console.warn('Error saving course lesson to Firestore:', err);
-      addToast('error', 'Save Failed', message);
+    } catch (err) {
+      await refreshLessonsFromServer();
+      const friendly = extractFriendlyFirestoreError(err, 'Could not save lesson to Firestore.');
+      setSaveError(friendly);
+      addToast('error', 'Save Failed', friendly);
     } finally {
       setIsSaving(false);
     }
   };
 
   const confirmDeleteLesson = async () => {
-    if (!deletingLesson) return;
+    if (!deletingLesson || isDeleting) return;
+    if (!currentUser) {
+      addToast(
+        'error',
+        'Authentication Required',
+        'You must be signed in as an authorized administrator to delete lessons.'
+      );
+      return;
+    }
+
     const lessonToDelete = deletingLesson;
     setIsDeleting(true);
 
     try {
-      FirebaseReadyService.deleteCourseLesson(
-        lessonToDelete.id,
-        currentUser || {
-          id: 'user-owner-1',
-          displayName: 'Director John Maduka',
-          email: 'johnmaduka2244@gmail.com',
-          role: 'owner',
-          status: 'active',
-          createdAt: new Date().toISOString(),
-        }
-      );
-
-      setLessons((prev) => prev.filter((l) => l.id !== lessonToDelete.id));
+      await FirestoreService.deleteCourseLessonTx(lessonToDelete.id, currentUser);
+      applyDeletedLessonLocally(lessonToDelete.id);
       setDeletingLesson(null);
-
-      await FirestoreService.deleteCourseLesson(lessonToDelete.id);
-
       addToast(
         'success',
         'Lesson Deleted',
-        `Removed "${lessonToDelete.title}" from the curriculum.`
+        `Removed "${lessonToDelete.title}" from Cloud Firestore.`
       );
     } catch (err) {
-      console.warn('Delete warning:', err);
-      addToast(
-        'info',
-        'Lesson Removed',
-        `Removed "${lessonToDelete.title}" from school curriculum schedule.`
-      );
+      await refreshLessonsFromServer();
+      const friendly = extractFriendlyFirestoreError(err, 'Could not delete lesson from Firestore.');
+      addToast('error', 'Delete Failed', friendly);
     } finally {
       setIsDeleting(false);
     }
@@ -410,6 +520,7 @@ export default function CourseLessonsAdminTab({
               const cls = SCHOOL_CLASSES.find((c) => c.id === les.classId);
               const term = COURSE_TERMS.find((t) => t.id === les.termId);
               const vidSrc = parseVideoSource(les.videoUrl);
+              const isBusy = togglingLessonId === les.id;
 
               return (
                 <div
@@ -458,7 +569,20 @@ export default function CourseLessonsAdminTab({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => handleTogglePremium(les)}
+                      disabled={isBusy}
+                      className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                        les.isPremium
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'bg-[#D1FAE5] text-[#047857]'
+                      }`}
+                      title="Toggle Free / Premium access"
+                    >
+                      {les.isPremium ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                      <span>{isBusy ? 'Saving...' : les.isPremium ? 'Premium' : 'Free'}</span>
+                    </button>
                     <button
                       onClick={() => handleOpenEditModal(les)}
                       className="w-9 h-9 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
@@ -485,7 +609,7 @@ export default function CourseLessonsAdminTab({
       {isModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setIsModalOpen(false)}
+          onClick={() => !isSaving && setIsModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -506,7 +630,7 @@ export default function CourseLessonsAdminTab({
                 </p>
               </div>
               <button
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => !isSaving && setIsModalOpen(false)}
                 className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -515,6 +639,13 @@ export default function CourseLessonsAdminTab({
 
             {/* Modal Body Form */}
             <form onSubmit={handleSaveLesson} className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+              {saveError && (
+                <div className="p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 rounded-2xl flex items-start gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0 mt-0.5" />
+                  <span>{saveError}</span>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-[#1E162B] mb-1">Target Class</label>
@@ -764,15 +895,16 @@ export default function CourseLessonsAdminTab({
                   className="rounded border-[#E4DFEF] text-[#6D28D9] focus:ring-[#6D28D9]"
                 />
                 <span className="font-semibold text-[#1E162B]">
-                  Require Student Account / Subscription (Premium lesson)
+                  Require Approved Access / Subscription (Premium lesson)
                 </span>
               </label>
 
               <div className="pt-4 border-t border-[#F0EDF8] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] font-bold rounded-xl cursor-pointer"
+                  className="px-4 py-2.5 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] font-bold rounded-xl cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -782,7 +914,7 @@ export default function CourseLessonsAdminTab({
                   className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isSaving ? 'Saving...' : editingLesson ? 'Save Changes' : 'Publish Lesson'}</span>
+                  <span>{isSaving ? 'Saving to Firestore...' : editingLesson ? 'Save Changes' : 'Publish Lesson'}</span>
                 </button>
               </div>
             </form>
@@ -794,7 +926,7 @@ export default function CourseLessonsAdminTab({
       {deletingLesson && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setDeletingLesson(null)}
+          onClick={() => !isDeleting && setDeletingLesson(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -819,7 +951,7 @@ export default function CourseLessonsAdminTab({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingLesson(null)}
-                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] hover:text-[#1E162B] bg-[#F6F4FB] rounded-xl cursor-pointer"
+                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] hover:text-[#1E162B] bg-[#F6F4FB] rounded-xl cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>

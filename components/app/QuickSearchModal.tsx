@@ -17,6 +17,7 @@ import { ContentItem, SchoolClass } from '@/lib/types';
 import { soundFx } from '@/lib/soundEffects';
 import { AppMascot } from '@/components/app/AppMascot';
 import { useAuth } from '@/lib/authContext';
+import { useClientValue } from '@/lib/useClientValue';
 
 interface QuickSearchModalProps {
   isOpen: boolean;
@@ -40,9 +41,9 @@ export default function QuickSearchModal({
   const [filterType, setFilterType] = useState<'all' | 'curriculum' | 'lessons' | 'manners' | 'games'>('all');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const lessons = useMemo(() => FirebaseReadyService.getLessons(), []);
-  const manners = useMemo(() => FirebaseReadyService.getManners(), []);
-  const games = useMemo(() => FirebaseReadyService.getGames(), []);
+  const lessons = useClientValue(() => FirebaseReadyService.getLessons(), []);
+  const manners = useClientValue(() => FirebaseReadyService.getManners(), []);
+  const games = useClientValue(() => FirebaseReadyService.getGames(), []);
 
   useEffect(() => {
     if (isOpen) {

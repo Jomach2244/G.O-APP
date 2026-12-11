@@ -380,7 +380,11 @@ service cloud.firestore {
 
     // 6. Per-User Content Access Permissions (Authoritative database access grants)
     match /contentAccess/{accessId} {
-      allow get: if isValidId(accessId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow get: if isValidId(accessId) && isSignedIn() && (
+        isAdmin() ||
+        (resource == null && accessId.size() > request.auth.uid.size() + 2 && accessId[0:request.auth.uid.size() + 2] == (request.auth.uid + '__')) ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow create: if isValidId(accessId) && isSupportAdmin() && isValidContentAccess(incoming()) && incoming().id == accessId;
       allow update: if isValidId(accessId) && isSupportAdmin() && isValidContentAccess(incoming()) && incoming().id == existing().id && incoming().userId == existing().userId && incoming().contentId == existing().contentId;

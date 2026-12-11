@@ -72,8 +72,27 @@ export default function CoursePlatformView({
     };
 
     void syncLessons();
+
+    const handleStorageUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ key?: string }>)?.detail;
+      if (!detail?.key || detail.key === 'course_lessons' || detail.key === 'all') {
+        const latest = FirebaseReadyService.getCourseLessons();
+        if (latest) {
+          setCourseLessonsStore(latest);
+          setLessonsVersion((v) => v + 1);
+        }
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('gspeak_storage_update', handleStorageUpdate);
+    }
+
     return () => {
       isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('gspeak_storage_update', handleStorageUpdate);
+      }
     };
   }, []);
 

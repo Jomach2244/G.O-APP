@@ -32,17 +32,30 @@ import {
   Video,
   ExternalLink,
   LogIn,
+  KeyRound,
+  Settings,
+  AlertCircle,
+  ShieldOff,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
-import { FirestoreService } from '@/lib/firestoreService';
+import {
+  FirestoreService,
+  DEFAULT_APP_SETTINGS,
+  extractFriendlyFirestoreError,
+  sanitizeSafeUrl,
+} from '@/lib/firestoreService';
 import {
   ContentItem,
+  ContentAccessGrant,
   AccessRequest,
   StaffInvitation,
   PaymentRecord,
   ActivityLog,
   User,
+  CourseLesson,
+  AppSettings,
   ContentCategory,
   LearningLevel,
   Role,
@@ -59,10 +72,12 @@ type AdminSection =
   | 'content'
   | 'good_manners'
   | 'games'
+  | 'access_grants'
   | 'requests'
   | 'payments'
   | 'users'
   | 'staff'
+  | 'settings'
   | 'logs';
 
 const SECTION_LABELS: Record<AdminSection, string> = {
@@ -71,10 +86,12 @@ const SECTION_LABELS: Record<AdminSection, string> = {
   content: 'Catalog & Videos',
   good_manners: 'Good Manners',
   games: 'Games Lab',
+  access_grants: 'Content Access',
   requests: 'Access Requests',
   payments: 'Payments',
   users: 'Users',
   staff: 'Staff Team',
+  settings: 'App Settings',
   logs: 'Audit Logs',
 };
 
@@ -88,15 +105,34 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Synchronized collections
+  // Live Firestore-synchronized collections
   const [lessons, setLessons] = useState<ContentItem[]>(() => FirebaseReadyService.getLessons());
   const [manners, setManners] = useState<ContentItem[]>(() => FirebaseReadyService.getManners());
   const [games, setGames] = useState<ContentItem[]>(() => FirebaseReadyService.getGames());
-  const [requests, setRequests] = useState<AccessRequest[]>(() => FirebaseReadyService.getAccessRequests());
-  const [payments, setPayments] = useState<PaymentRecord[]>(() => FirebaseReadyService.getPayments());
-  const [staff, setStaff] = useState<StaffInvitation[]>(() => FirebaseReadyService.getStaffInvitations());
+  const [courseLessons, setCourseLessons] = useState<CourseLesson[]>(() =>
+    FirebaseReadyService.getCourseLessons()
+  );
+  const [contentGrants, setContentGrants] = useState<ContentAccessGrant[]>(() =>
+    FirebaseReadyService.getContentAccessCache()
+  );
+  const [requests, setRequests] = useState<AccessRequest[]>(() =>
+    FirebaseReadyService.getAccessRequests()
+  );
+  const [payments, setPayments] = useState<PaymentRecord[]>(() =>
+    FirebaseReadyService.getPayments()
+  );
+  const [staff, setStaff] = useState<StaffInvitation[]>(() =>
+    FirebaseReadyService.getStaffInvitations()
+  );
   const [logs, setLogs] = useState<ActivityLog[]>(() => FirebaseReadyService.getActivityLogs());
   const [users, setUsers] = useState<User[]>(() => FirebaseReadyService.getUsers());
+  const [appSettings, setAppSettings] = useState<AppSettings>(() =>
+    FirebaseReadyService.getAppSettings()
+  );
+
+  // Real-time listener status & sync state
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [isSyncingFirestore, setIsSyncingFirestore] = useState(false);
 
   // Search & filter states
   const [contentCategoryFilter, setContentCategoryFilter] = useState<'all' | ContentCategory>('all');
@@ -108,60 +144,205 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
   const [gamesLevelFilter, setGamesLevelFilter] = useState<'all' | LearningLevel>('all');
   const [gamesTierFilter, setGamesTierFilter] = useState<'all' | 'free' | 'premium'>('all');
 
-  const [deletingContentItem, setDeletingContentItem] = useState<ContentItem | null>(null);
-  const [isDeletingContent, setIsDeletingContent] = useState(false);
-
+  const [grantFilter, setGrantFilter] = useState<'all' | 'active' | 'revoked'>('all');
+  const [searchGrant, setSearchGrant] = useState('');
   const [requestFilter, setRequestFilter] = useState<'all' | 'pending' | 'approved' | 'declined'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'verified' | 'pending' | 'failed'>('all');
   const [searchUser, setSearchUser] = useState('');
   const [searchLog, setSearchLog] = useState('');
 
-  // Modals
-  const [isContentModalOpen, setIsContentModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<Partial<ContentItem> | null>(null);
+  // Operation loading guards (prevents duplicate submissions)
+  const [togglingContentId, setTogglingContentId] = useState<string | null>(null);
+  const [isSavingContent, setIsSavingContent] = useState(false);
+  const [contentModalError, setContentModalError] = useState('');
+  const [deletingContentItem, setDeletingContentItem] = useState<ContentItem | null>(null);
+  const [isDeletingContent, setIsDeletingContent] = useState(false);
 
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewingRequest, setReviewingRequest] = useState<AccessRequest | null>(null);
   const [reviewNotes, setReviewNotes] = useState('');
+  const [isReviewingRequest, setIsReviewingRequest] = useState(false);
 
+  // Grant / Revoke Content Access modal
+  const [isGrantModalOpen, setIsGrantModalOpen] = useState(false);
+  const [grantUserId, setGrantUserId] = useState('');
+  const [grantContentId, setGrantContentId] = useState('');
+  const [grantNotes, setGrantNotes] = useState('');
+  const [isSavingGrant, setIsSavingGrant] = useState(false);
+  const [busyGrantId, setBusyGrantId] = useState<string | null>(null);
+
+  // Content Editor modal state
+  const [isContentModalOpen, setIsContentModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<Partial<ContentItem> | null>(null);
+  const [goodExampleDraft, setGoodExampleDraft] = useState('');
+  const [avoidExampleDraft, setAvoidExampleDraft] = useState('');
+  const [reflectionPromptDraft, setReflectionPromptDraft] = useState('');
+
+  // Staff modal state
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'content_manager' | 'customer_support' | 'payment_manager'>('content_manager');
-  const [isSyncingFirestore, setIsSyncingFirestore] = useState(false);
+  const [isSendingInvite, setIsSendingInvite] = useState(false);
+  const [revokingInviteId, setRevokingInviteId] = useState<string | null>(null);
 
-  const refreshLocalSnapshots = () => {
-    setLessons(FirebaseReadyService.getLessons());
-    setManners(FirebaseReadyService.getManners());
-    setGames(FirebaseReadyService.getGames());
-    setRequests(FirebaseReadyService.getAccessRequests());
-    setPayments(FirebaseReadyService.getPayments());
-    setStaff(FirebaseReadyService.getStaffInvitations());
-    setLogs(FirebaseReadyService.getActivityLogs());
-    setUsers(FirebaseReadyService.getUsers());
-  };
+  // User Create / Edit modal state
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [userForm, setUserForm] = useState<{
+    displayName: string;
+    email: string;
+    role: Role;
+    status: 'active' | 'suspended';
+    learningLevel: LearningLevel;
+  }>({
+    displayName: '',
+    email: '',
+    role: 'student',
+    status: 'active',
+    learningLevel: 'Beginner',
+  });
+  const [isSavingUser, setIsSavingUser] = useState(false);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    FirebaseReadyService.syncWithFirestore().then(() => {
-      if (isMounted) {
-        refreshLocalSnapshots();
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  // Payment Create modal state
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentForm, setPaymentForm] = useState<{
+    userId: string;
+    provider: PaymentRecord['provider'];
+    providerRef: string;
+    amount: string;
+    currency: string;
+    status: PaymentRecord['status'];
+    notes: string;
+  }>({
+    userId: '',
+    provider: 'bank_transfer',
+    providerRef: '',
+    amount: '25',
+    currency: 'USD',
+    status: 'verified',
+    notes: '',
+  });
+  const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+  const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
 
-  const isOwner = role === 'owner';
-  const isContentManager = role === 'content_manager' || isOwner;
-  const isSupport = role === 'customer_support' || isOwner;
-  const isFinance = role === 'payment_manager' || isOwner;
+  // Application Settings form state
+  const [settingsForm, setSettingsForm] = useState<AppSettings>(appSettings);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+
+  const isActiveAdminAccount = currentUser?.status === 'active';
+  const isOwner = Boolean(isActiveAdminAccount && role === 'owner');
+  const isContentManager = Boolean(isActiveAdminAccount && (role === 'content_manager' || isOwner));
+  const isSupport = Boolean(
+    isActiveAdminAccount &&
+      (role === 'customer_support' || role === 'content_manager' || role === 'payment_manager' || isOwner)
+  );
+  const isFinance = Boolean(isActiveAdminAccount && (role === 'payment_manager' || isOwner));
   const hasAdminAccess = isOwner || isContentManager || isSupport || isFinance;
+
+  // Real-time Firestore listener subscription with full unmount cleanup
+  useEffect(() => {
+    if (!hasAdminAccess || !currentUser?.id) return;
+    let mounted = true;
+
+    const unsubscribe = FirestoreService.subscribeToAdminDashboard(
+      role,
+      {
+        onUsers: (liveUsers) => {
+          if (!mounted) return;
+          setSyncError(null);
+          setUsers(liveUsers);
+        },
+        onContent: (liveContent) => {
+          if (!mounted) return;
+          setSyncError(null);
+          FirebaseReadyService.cacheContentList(liveContent);
+          setLessons(liveContent.filter((c) => c.category === 'video_lesson'));
+          setManners(liveContent.filter((c) => c.category === 'good_manners'));
+          setGames(liveContent.filter((c) => c.category === 'learning_game'));
+        },
+        onCourseLessons: (liveCourseLessons) => {
+          if (!mounted) return;
+          FirebaseReadyService.saveCourseLessons(liveCourseLessons);
+          setCourseLessons(liveCourseLessons);
+        },
+        onContentAccess: (liveGrants) => {
+          if (!mounted) return;
+          FirebaseReadyService.saveContentAccessCache(liveGrants);
+          setContentGrants(liveGrants);
+        },
+        onAccessRequests: (liveRequests) => {
+          if (!mounted) return;
+          FirebaseReadyService.saveAccessRequestsCache(liveRequests);
+          setRequests(liveRequests);
+        },
+        onPayments: (livePayments) => {
+          if (!mounted) return;
+          setPayments(livePayments);
+        },
+        onStaffInvitations: (liveStaff) => {
+          if (!mounted) return;
+          setStaff(liveStaff);
+        },
+        onActivityLogs: (liveLogs) => {
+          if (!mounted) return;
+          setLogs(liveLogs);
+        },
+        onAppSettings: (liveSettings) => {
+          if (!mounted) return;
+          setAppSettings(liveSettings);
+          setSettingsForm(liveSettings);
+        },
+      },
+      (colName, err) => {
+        if (!mounted) return;
+        console.warn(`Admin real-time listener error (${colName}):`, err);
+        setSyncError(`Firestore listener warning on ${colName}: ${extractFriendlyFirestoreError(err)}`);
+      }
+    );
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [hasAdminAccess, role, currentUser?.id]);
 
   const parsedContentMediaSource = useMemo(
     () => parseVideoSource(editingItem?.mediaUrl),
     [editingItem?.mediaUrl]
   );
+
+  const allContent = useMemo(() => [...lessons, ...manners, ...games], [lessons, manners, games]);
+
+  const grantableTargets = useMemo(() => {
+    const catalogTargets = allContent.map((c) => ({
+      id: c.id,
+      title: c.title,
+      category: c.category as ContentCategory | 'course_lesson',
+      isPremium: c.isPremium,
+    }));
+    const courseTargets = courseLessons.map((cl) => ({
+      id: cl.id,
+      title: `[Curriculum] ${cl.title}`,
+      category: 'course_lesson' as const,
+      isPremium: cl.isPremium,
+    }));
+    return [...catalogTargets, ...courseTargets];
+  }, [allContent, courseLessons]);
+
+  const refreshLocalSnapshots = () => {
+    setLessons(FirebaseReadyService.getLessons());
+    setManners(FirebaseReadyService.getManners());
+    setGames(FirebaseReadyService.getGames());
+    setCourseLessons(FirebaseReadyService.getCourseLessons());
+    setContentGrants(FirebaseReadyService.getContentAccessCache());
+    setRequests(FirebaseReadyService.getAccessRequests());
+    setPayments(FirebaseReadyService.getPayments());
+    setStaff(FirebaseReadyService.getStaffInvitations());
+    setLogs(FirebaseReadyService.getActivityLogs());
+    setUsers(FirebaseReadyService.getUsers());
+    setAppSettings(FirebaseReadyService.getAppSettings());
+  };
 
   // Loading state while auth session initializes
   if (authLoading) {
@@ -188,14 +369,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               Admin Console Access Required
             </h1>
             <p className="text-xs text-[#6B607C] leading-relaxed">
-              This dedicated workspace is restricted to authorized school owners and staff members.
+              This dedicated workspace is restricted to active authorized school owners and staff members.
             </p>
           </div>
 
           <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs text-[#6B607C]">
             Signed in as:{' '}
             <strong className="text-[#1E162B]">
-              {currentUser ? `${currentUser.email} (${role.replace('_', ' ')})` : 'Guest Visitor'}
+              {currentUser
+                ? `${currentUser.email} (${role.replace('_', ' ')} · ${currentUser.status})`
+                : 'Guest Visitor'}
             </strong>
           </div>
 
@@ -240,7 +423,6 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     );
   }
 
-  const allContent = [...lessons, ...manners, ...games];
   const filteredContent = allContent.filter(
     (c) => contentCategoryFilter === 'all' || c.category === contentCategoryFilter
   );
@@ -275,6 +457,21 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     return true;
   });
 
+  const filteredGrants = contentGrants.filter((g) => {
+    if (grantFilter !== 'all' && g.status !== grantFilter) return false;
+    if (searchGrant.trim()) {
+      const q = searchGrant.toLowerCase();
+      return (
+        (g.userName || '').toLowerCase().includes(q) ||
+        (g.userEmail || '').toLowerCase().includes(q) ||
+        (g.contentTitle || g.contentId).toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const activeGrantsCount = contentGrants.filter((g) => g.status === 'active').length;
+
   const filteredRequests = requests.filter(
     (r) => requestFilter === 'all' || r.status === requestFilter
   );
@@ -297,171 +494,574 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       l.affectedRecord.toLowerCase().includes(searchLog.toLowerCase())
   );
 
-  const confirmDeleteContent = () => {
-    if (!deletingContentItem || !currentUser) return;
-    setIsDeletingContent(true);
-    const itemToDelete = deletingContentItem;
-    try {
-      FirebaseReadyService.deleteContent(itemToDelete.id, currentUser);
-      refreshLocalSnapshots();
-      setDeletingContentItem(null);
-      addToast('success', 'Content Deleted', `Removed "${itemToDelete.title}" from catalog.`);
-    } catch {
-      setDeletingContentItem(null);
-      addToast('warning', 'Content Removed', `Removed "${itemToDelete.title}".`);
-    } finally {
-      setIsDeletingContent(false);
-    }
-  };
+  // ==========================================
+  // HANDLERS (All await Firestore confirmation)
+  // ==========================================
 
   const handleSyncFirestore = async () => {
+    if (!currentUser || isSyncingFirestore) return;
     setIsSyncingFirestore(true);
+    setSyncError(null);
     try {
-      await FirebaseReadyService.syncWithFirestore();
+      await FirebaseReadyService.syncWithFirestore({
+        isAdmin: true,
+        role,
+        currentUid: currentUser.id,
+      });
       refreshLocalSnapshots();
       addToast('success', 'Firestore Synced', 'All collections refreshed from Cloud Firestore.');
-    } catch {
-      addToast('error', 'Sync Failed', 'Could not refresh from Cloud Firestore.');
+    } catch (err) {
+      const msg = extractFriendlyFirestoreError(err, 'Could not refresh from Cloud Firestore.');
+      setSyncError(msg);
+      addToast('error', 'Sync Failed', msg);
     } finally {
       setIsSyncingFirestore(false);
     }
   };
 
   const handleSeedFirestore = async () => {
+    if (!isOwner || isSyncingFirestore || !currentUser) return;
     setIsSyncingFirestore(true);
     try {
       const res = await FirestoreService.seedAllCollectionsIfEmpty();
-      await FirebaseReadyService.syncWithFirestore();
+      await FirebaseReadyService.syncWithFirestore({
+        isAdmin: true,
+        role,
+        currentUid: currentUser.id,
+      });
       refreshLocalSnapshots();
       if (res.seeded) {
-        addToast('success', 'Curriculum Seeded', 'Uploaded lessons, catalog items, and user records.');
+        addToast('success', 'Database Seeded', 'Initialized catalog, curriculum, and permissions in Firestore.');
       } else {
-        addToast('info', 'Already Seeded', 'Cloud Firestore already contains active documents.');
+        addToast('info', 'Already Populated', 'Cloud Firestore already contains active records.');
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to seed Cloud Firestore.';
-      addToast('error', 'Seed Error', msg);
+    } catch (err) {
+      addToast('error', 'Seed Failed', extractFriendlyFirestoreError(err));
     } finally {
       setIsSyncingFirestore(false);
     }
   };
 
-  const handleTogglePublish = (item: ContentItem) => {
-    if (!currentUser) return;
-    const updated = { ...item, published: !item.published };
-    FirebaseReadyService.addOrUpdateContent(updated, currentUser);
-    refreshLocalSnapshots();
-    addToast('success', updated.published ? 'Published' : 'Moved to Draft');
+  const openEditContentModal = async (item: ContentItem) => {
+    setContentModalError('');
+    setEditingItem(item);
+    setGoodExampleDraft(item.practicalExamples?.[0]?.good || '');
+    setAvoidExampleDraft(item.practicalExamples?.[0]?.avoid || '');
+    setReflectionPromptDraft(item.reflectionQuestions?.[0] || '');
+    setIsContentModalOpen(true);
+
+    // Fetch latest protectedContent fields if available so admin never overwrites protected scenarios/media
+    try {
+      const prot = await FirestoreService.getAuthorizedContentPayload(item.id);
+      if (prot) {
+        setEditingItem((prev) =>
+          prev && prev.id === item.id
+            ? {
+                ...prev,
+                mediaUrl: prot.mediaUrl ?? prev.mediaUrl,
+                notes: prot.notes ?? prev.notes,
+                transcript: prot.transcript ?? prev.transcript,
+                practicalExamples: prot.practicalExamples ?? prev.practicalExamples,
+                reflectionQuestions: prot.reflectionQuestions ?? prev.reflectionQuestions,
+                quizQuestions: prot.quizQuestions ?? prev.quizQuestions,
+              }
+            : prev
+        );
+        if (prot.practicalExamples?.[0]) {
+          setGoodExampleDraft(prot.practicalExamples[0].good || '');
+          setAvoidExampleDraft(prot.practicalExamples[0].avoid || '');
+        }
+        if (prot.reflectionQuestions?.[0]) {
+          setReflectionPromptDraft(prot.reflectionQuestions[0] || '');
+        }
+      }
+    } catch {
+      // Non-blocking: admin already has catalog item loaded
+    }
   };
 
-  const handleTogglePremium = (item: ContentItem) => {
-    if (!currentUser) return;
-    const updated = { ...item, isPremium: !item.isPremium };
-    FirebaseReadyService.addOrUpdateContent(updated, currentUser);
-    refreshLocalSnapshots();
-    addToast('info', updated.isPremium ? 'Marked as Premium' : 'Marked as Free Preview');
+  const openCreateContentModal = (category: ContentCategory) => {
+    setContentModalError('');
+    setEditingItem({
+      title: '',
+      category,
+      level: 'Beginner',
+      durationMinutes: category === 'good_manners' ? 10 : 8,
+      published: true,
+      isPremium: false,
+      topic:
+        category === 'good_manners'
+          ? 'Social Etiquette & Courtesy'
+          : category === 'learning_game'
+          ? 'Vocabulary & Memory'
+          : 'Phonics & Speech',
+      description: '',
+      mediaUrl: '',
+    });
+    setGoodExampleDraft('');
+    setAvoidExampleDraft('');
+    setReflectionPromptDraft('');
+    setIsContentModalOpen(true);
   };
 
-  const handleSaveContent = (e: React.FormEvent) => {
+  const handleTogglePublish = async (item: ContentItem) => {
+    if (!currentUser || togglingContentId) return;
+    setTogglingContentId(item.id);
+    try {
+      const updated = await FirebaseReadyService.togglePublishContent(
+        item,
+        currentUser,
+        item.updatedAt
+      );
+      addToast('success', updated.published ? 'Published' : 'Moved to Draft', `"${item.title}" saved.`);
+    } catch (err) {
+      addToast('error', 'Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setTogglingContentId(null);
+    }
+  };
+
+  const handleTogglePremium = async (item: ContentItem) => {
+    if (!currentUser || togglingContentId) return;
+    setTogglingContentId(item.id);
+    try {
+      const updated = await FirebaseReadyService.togglePremiumContent(item, currentUser);
+      addToast(
+        'info',
+        updated.isPremium ? 'Marked as Premium' : 'Marked as Free Preview',
+        `"${item.title}" access tier updated in Firestore.`
+      );
+    } catch (err) {
+      addToast('error', 'Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setTogglingContentId(null);
+    }
+  };
+
+  const confirmDeleteContent = async () => {
+    if (!deletingContentItem || !currentUser || isDeletingContent) return;
+    setIsDeletingContent(true);
+    const itemToDelete = deletingContentItem;
+    try {
+      await FirebaseReadyService.deleteContent(itemToDelete.id, currentUser);
+      setDeletingContentItem(null);
+      addToast('success', 'Content Deleted', `Removed "${itemToDelete.title}" from Firestore.`);
+    } catch (err) {
+      addToast('error', 'Delete Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsDeletingContent(false);
+    }
+  };
+
+  const handleSaveContent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser || !editingItem?.title) return;
+    if (!currentUser || !editingItem || isSavingContent) return;
+    setContentModalError('');
 
-    const cat = editingItem.category || 'video_lesson';
-    const parsedVideo = parseVideoSource(editingItem.mediaUrl);
-    const defaultThumbnail =
-      cat === 'good_manners'
-        ? '/images/category_good_manners.jpg'
-        : cat === 'learning_game'
-        ? '/images/category_learning_games.jpg'
-        : parsedVideo.thumbnailUrl || '/images/category_video_lessons.jpg';
+    if (!editingItem.title?.trim()) {
+      setContentModalError('Title is required.');
+      return;
+    }
 
-    const completeItem: ContentItem = {
-      id: editingItem.id || `item-${Date.now().toString().slice(-4)}`,
-      title: editingItem.title.trim(),
-      slug: editingItem.title.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/(^-|-$)/g, ''),
-      description: editingItem.description || '',
-      category: cat,
-      thumbnail: editingItem.thumbnail || defaultThumbnail,
-      mediaUrl: parsedVideo.originalUrl || editingItem.mediaUrl?.trim() || '',
-      isPremium: !!editingItem.isPremium,
-      level: editingItem.level || 'Beginner',
-      durationMinutes: editingItem.durationMinutes || 8,
-      published: editingItem.published ?? true,
-      topic: editingItem.topic || 'General Learning',
-      objectives: editingItem.objectives || ['Understand core principles and practice'],
-      notes: editingItem.notes || ['Practice pronunciation and manners daily'],
-      practicalExamples: editingItem.practicalExamples,
-      reflectionQuestions: editingItem.reflectionQuestions,
-      quizQuestions: editingItem.quizQuestions,
-      createdAt: editingItem.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      viewCount: editingItem.viewCount || 0,
-    };
+    setIsSavingContent(true);
+    try {
+      const cat = editingItem.category || 'video_lesson';
+      const parsedVideo = parseVideoSource(editingItem.mediaUrl);
+      const cleanMediaUrl = sanitizeSafeUrl(parsedVideo.originalUrl || editingItem.mediaUrl);
 
-    FirebaseReadyService.addOrUpdateContent(completeItem, currentUser);
-    refreshLocalSnapshots();
-    setIsContentModalOpen(false);
-    setEditingItem(null);
-    addToast('success', 'Content Saved', `Updated "${completeItem.title}"`);
+      const defaultThumbnail =
+        cat === 'good_manners'
+          ? '/images/category_good_manners.jpg'
+          : cat === 'learning_game'
+          ? '/images/category_learning_games.jpg'
+          : parsedVideo.thumbnailUrl || '/images/category_video_lessons.jpg';
+
+      const cleanThumb = editingItem.thumbnail
+        ? sanitizeSafeUrl(editingItem.thumbnail)
+        : defaultThumbnail;
+
+      let practicalExamples = editingItem.practicalExamples;
+      if (goodExampleDraft.trim() || avoidExampleDraft.trim()) {
+        const rest = (editingItem.practicalExamples || []).slice(1);
+        practicalExamples = [
+          {
+            good: goodExampleDraft.trim() || 'Use kind, respectful words.',
+            avoid: avoidExampleDraft.trim() || 'Avoid interrupting or speaking harshly.',
+          },
+          ...rest,
+        ];
+      }
+
+      let reflectionQuestions = editingItem.reflectionQuestions;
+      if (reflectionPromptDraft.trim()) {
+        const rest = (editingItem.reflectionQuestions || []).slice(1);
+        reflectionQuestions = [reflectionPromptDraft.trim(), ...rest];
+      }
+
+      const completeItem: ContentItem = {
+        id: editingItem.id || `item-${Date.now().toString().slice(-6)}`,
+        title: editingItem.title.trim(),
+        slug: editingItem.title
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, ''),
+        description: editingItem.description?.trim() || '',
+        category: cat,
+        thumbnail: cleanThumb,
+        mediaUrl: cleanMediaUrl,
+        isPremium: Boolean(editingItem.isPremium),
+        level: editingItem.level || 'Beginner',
+        durationMinutes: Math.max(1, Number(editingItem.durationMinutes) || 8),
+        published: editingItem.published ?? true,
+        topic: editingItem.topic?.trim() || 'General Learning',
+        objectives: editingItem.objectives || ['Understand core principles and practice'],
+        notes: editingItem.notes || ['Practice pronunciation and manners daily'],
+        practicalExamples,
+        reflectionQuestions,
+        quizQuestions: editingItem.quizQuestions,
+        transcript: editingItem.transcript,
+        createdAt: editingItem.createdAt || new Date().toISOString(),
+        updatedAt: editingItem.updatedAt || editingItem.createdAt || new Date().toISOString(),
+        viewCount: editingItem.viewCount || 0,
+      };
+
+      const saved = await FirebaseReadyService.addOrUpdateContent(
+        completeItem,
+        currentUser,
+        editingItem.updatedAt
+      );
+      setIsContentModalOpen(false);
+      setEditingItem(null);
+      addToast('success', 'Content Saved', `Persisted "${saved.title}" to Firestore.`);
+    } catch (err) {
+      const friendly = extractFriendlyFirestoreError(err, 'Could not save content item.');
+      setContentModalError(friendly);
+      addToast('error', 'Save Failed', friendly);
+    } finally {
+      setIsSavingContent(false);
+    }
   };
 
-  const handleReview = (status: 'approved' | 'declined') => {
-    if (!reviewingRequest || !currentUser) return;
-    FirebaseReadyService.reviewAccessRequest(reviewingRequest.id, status, currentUser, reviewNotes);
-    refreshLocalSnapshots();
-    setIsReviewModalOpen(false);
-    setReviewingRequest(null);
-    setReviewNotes('');
-    addToast('success', `Request ${status.toUpperCase()}`, `${reviewingRequest.id} is now ${status}.`);
+  const openGrantAccessModal = (preselectedContentId?: string, preselectedUserId?: string) => {
+    const defaultUser = preselectedUserId || users[0]?.id || '';
+    const defaultContent = preselectedContentId || manners[0]?.id || grantableTargets[0]?.id || '';
+    setGrantUserId(defaultUser);
+    setGrantContentId(defaultContent);
+    setGrantNotes('');
+    setIsGrantModalOpen(true);
   };
 
-  const handleSendInvite = (e: React.FormEvent) => {
+  const handleSubmitGrantAccess = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser || !isOwner) return;
+    if (!currentUser || !isSupport || isSavingGrant) return;
+
+    const targetUser = users.find((u) => u.id === grantUserId);
+    const targetContent = grantableTargets.find((c) => c.id === grantContentId);
+    if (!targetUser || !targetContent) {
+      addToast('error', 'Selection Required', 'Select both a user account and content item.');
+      return;
+    }
+
+    setIsSavingGrant(true);
+    try {
+      const existingGrant = contentGrants.find(
+        (g) => g.userId === targetUser.id && g.contentId === targetContent.id
+      );
+
+      await FirebaseReadyService.grantContentAccess({
+        user: targetUser,
+        content: {
+          id: targetContent.id,
+          title: targetContent.title.replace(/^\[Curriculum\]\s*/, ''),
+          category: targetContent.category,
+        },
+        actor: currentUser,
+        source: 'admin_grant',
+        notes: grantNotes || 'Granted via Admin Console',
+        expectedUpdatedAt: existingGrant?.updatedAt,
+      });
+
+      setIsGrantModalOpen(false);
+      setGrantNotes('');
+      addToast(
+        'success',
+        'Access Granted',
+        `${targetUser.displayName} now has immediate access to "${targetContent.title}".`
+      );
+    } catch (err) {
+      addToast('error', 'Grant Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsSavingGrant(false);
+    }
+  };
+
+  const handleToggleExistingGrant = async (grant: ContentAccessGrant) => {
+    if (!currentUser || !isSupport || busyGrantId) return;
+    setBusyGrantId(grant.id);
+    try {
+      if (grant.status === 'active') {
+        await FirebaseReadyService.revokeContentAccess({
+          userId: grant.userId,
+          contentId: grant.contentId,
+          actor: currentUser,
+          requestId: grant.requestId,
+          notes: 'Revoked via Admin Console',
+          expectedUpdatedAt: grant.updatedAt,
+        });
+        addToast(
+          'warning',
+          'Access Revoked',
+          `Removed access to "${grant.contentTitle || grant.contentId}" for ${grant.userName || grant.userEmail}.`
+        );
+      } else {
+        await FirebaseReadyService.grantContentAccess({
+          user: {
+            id: grant.userId,
+            displayName: grant.userName || 'Student',
+            email: grant.userEmail || '',
+          },
+          content: {
+            id: grant.contentId,
+            title: grant.contentTitle || grant.contentId,
+            category: grant.category,
+          },
+          actor: currentUser,
+          source: 'admin_grant',
+          requestId: grant.requestId,
+          notes: 'Re-activated via Admin Console',
+          expectedUpdatedAt: grant.updatedAt,
+        });
+        addToast(
+          'success',
+          'Access Restored',
+          `Re-granted "${grant.contentTitle || grant.contentId}" to ${grant.userName || grant.userEmail}.`
+        );
+      }
+    } catch (err) {
+      addToast('error', 'Permission Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setBusyGrantId(null);
+    }
+  };
+
+  const handleReview = async (status: 'approved' | 'declined') => {
+    if (!reviewingRequest || !currentUser || isReviewingRequest) return;
+    setIsReviewingRequest(true);
+    try {
+      await FirebaseReadyService.reviewAccessRequest(
+        reviewingRequest.id,
+        status,
+        currentUser,
+        reviewNotes,
+        reviewingRequest.updatedAt || reviewingRequest.reviewedAt,
+        reviewingRequest.status
+      );
+      setIsReviewModalOpen(false);
+      setReviewingRequest(null);
+      setReviewNotes('');
+      addToast(
+        status === 'approved' ? 'success' : 'warning',
+        status === 'approved' ? 'Access Approved & Unlocked' : 'Access Declined / Revoked',
+        `${reviewingRequest.userName} (${reviewingRequest.contentTitle})`
+      );
+    } catch (err) {
+      addToast('error', 'Review Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsReviewingRequest(false);
+    }
+  };
+
+  const handleSendInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !isOwner || isSendingInvite) return;
     if (!inviteEmail.trim() || !inviteEmail.includes('@')) {
       addToast('error', 'Invalid Email', 'Please provide a valid staff email.');
       return;
     }
 
-    FirebaseReadyService.inviteStaff(inviteEmail.trim(), inviteRole, currentUser);
-    refreshLocalSnapshots();
-    setIsStaffModalOpen(false);
-    setInviteEmail('');
-    addToast('success', 'Invitation Sent', `Invited ${inviteEmail} as ${inviteRole.replace('_', ' ')}.`);
+    setIsSendingInvite(true);
+    try {
+      await FirebaseReadyService.inviteStaff(inviteEmail.trim(), inviteRole, currentUser);
+      setIsStaffModalOpen(false);
+      setInviteEmail('');
+      addToast('success', 'Invitation Saved', `Invited ${inviteEmail.trim()} as ${inviteRole.replace('_', ' ')}.`);
+    } catch (err) {
+      addToast('error', 'Invitation Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsSendingInvite(false);
+    }
   };
 
-  const handleRevokeStaff = (id: string) => {
-    if (!currentUser || !isOwner) return;
-    FirebaseReadyService.revokeStaffInvitation(id, currentUser);
-    refreshLocalSnapshots();
-    addToast('warning', 'Invitation Revoked');
+  const handleRevokeStaff = async (inv: StaffInvitation) => {
+    if (!currentUser || !isOwner || revokingInviteId) return;
+    setRevokingInviteId(inv.id);
+    try {
+      await FirebaseReadyService.revokeStaffInvitation(inv.id, currentUser, inv.updatedAt);
+      addToast('warning', 'Invitation Revoked', `${inv.email} invitation revoked.`);
+    } catch (err) {
+      addToast('error', 'Revoke Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setRevokingInviteId(null);
+    }
   };
 
-  const handleToggleUserStatus = (u: User) => {
-    if (!currentUser || !isOwner) return;
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    setUserForm({
+      displayName: '',
+      email: '',
+      role: 'student',
+      status: 'active',
+      learningLevel: 'Beginner',
+    });
+    setIsUserModalOpen(true);
+  };
+
+  const openEditUserModal = (u: User) => {
+    setEditingUser(u);
+    setUserForm({
+      displayName: u.displayName,
+      email: u.email,
+      role: u.role,
+      status: u.status,
+      learningLevel: u.learningLevel || 'Beginner',
+    });
+    setIsUserModalOpen(true);
+  };
+
+  const handleSaveUserModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !isOwner || isSavingUser) return;
+    setIsSavingUser(true);
+    try {
+      const saved = await FirebaseReadyService.createOrUpdateUser(
+        {
+          id: editingUser?.id,
+          displayName: userForm.displayName,
+          email: userForm.email,
+          role: userForm.role,
+          status: userForm.status,
+          learningLevel: userForm.learningLevel,
+          expectedUpdatedAt: editingUser?.updatedAt,
+        },
+        currentUser
+      );
+      setIsUserModalOpen(false);
+      setEditingUser(null);
+      addToast('success', editingUser ? 'User Updated' : 'User Created', `${saved.displayName} saved in Firestore.`);
+    } catch (err) {
+      addToast('error', 'User Save Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsSavingUser(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (u: User) => {
+    if (!currentUser || !isOwner || busyUserId) return;
     if (u.id === currentUser.id) return;
     const nextStatus = u.status === 'active' ? 'suspended' : 'active';
-    FirebaseReadyService.updateUserStatus(u.id, nextStatus, currentUser);
-    refreshLocalSnapshots();
-    addToast('info', `User ${nextStatus === 'active' ? 'Activated' : 'Suspended'}`);
+    setBusyUserId(u.id);
+    try {
+      await FirebaseReadyService.updateUserStatus(u.id, nextStatus, currentUser, u.updatedAt);
+      addToast('info', `User ${nextStatus === 'active' ? 'Activated' : 'Suspended'}`, u.displayName);
+    } catch (err) {
+      addToast('error', 'Status Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setBusyUserId(null);
+    }
   };
 
-  const handleUpdateUserRole = (u: User, nextRole: Role) => {
-    if (!currentUser || !isOwner) return;
+  const handleUpdateUserRole = async (u: User, nextRole: Role) => {
+    if (!currentUser || !isOwner || busyUserId) return;
     if (u.id === currentUser.id || u.role === nextRole) return;
-    FirebaseReadyService.updateUserRole(u.id, nextRole, currentUser);
-    refreshLocalSnapshots();
-    addToast('success', 'Role Updated', `${u.displayName} is now ${nextRole.replace('_', ' ')}.`);
+    setBusyUserId(u.id);
+    try {
+      await FirebaseReadyService.updateUserRole(u.id, nextRole, currentUser, u.updatedAt);
+      addToast('success', 'Role Updated', `${u.displayName} is now ${nextRole.replace('_', ' ')}.`);
+    } catch (err) {
+      addToast('error', 'Role Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setBusyUserId(null);
+    }
   };
 
-  const handlePaymentAction = (paymentId: string, status: 'verified' | 'failed') => {
-    if (!currentUser || !isFinance) return;
-    FirebaseReadyService.updatePaymentStatus(paymentId, status, currentUser);
-    refreshLocalSnapshots();
-    addToast(
-      status === 'verified' ? 'success' : 'warning',
-      status === 'verified' ? 'Payment Verified' : 'Payment Marked Failed'
-    );
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !isFinance || isRecordingPayment) return;
+    const student = users.find((u) => u.id === paymentForm.userId);
+    if (!student) {
+      addToast('error', 'Select Student', 'Choose a student account for this payment.');
+      return;
+    }
+
+    setIsRecordingPayment(true);
+    try {
+      const created = await FirebaseReadyService.recordPayment(
+        {
+          user: student,
+          provider: paymentForm.provider,
+          providerRef: paymentForm.providerRef,
+          amount: Number(paymentForm.amount),
+          currency: paymentForm.currency,
+          status: paymentForm.status,
+          notes: paymentForm.notes,
+        },
+        currentUser
+      );
+      setIsPaymentModalOpen(false);
+      setPaymentForm({
+        userId: users[0]?.id || '',
+        provider: 'bank_transfer',
+        providerRef: '',
+        amount: '25',
+        currency: appSettings.defaultCurrency || 'USD',
+        status: 'verified',
+        notes: '',
+      });
+      addToast('success', 'Payment Recorded', `Saved ${created.providerRef} (${created.currency} ${created.amount}).`);
+    } catch (err) {
+      addToast('error', 'Payment Save Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsRecordingPayment(false);
+    }
+  };
+
+  const handlePaymentAction = async (p: PaymentRecord, status: 'verified' | 'failed') => {
+    if (!currentUser || !isFinance || busyPaymentId) return;
+    setBusyPaymentId(p.id);
+    try {
+      await FirebaseReadyService.updatePaymentStatus(p.id, status, currentUser, p.updatedAt);
+      addToast(
+        status === 'verified' ? 'success' : 'warning',
+        status === 'verified' ? 'Payment Verified' : 'Payment Marked Failed',
+        p.providerRef
+      );
+    } catch (err) {
+      addToast('error', 'Payment Update Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setBusyPaymentId(null);
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser || !isOwner || isSavingSettings) return;
+    setIsSavingSettings(true);
+    try {
+      const saved = await FirebaseReadyService.saveAppSettings(
+        settingsForm,
+        currentUser,
+        appSettings.updatedAt
+      );
+      setAppSettings(saved);
+      setSettingsForm(saved);
+      addToast('success', 'Settings Saved', 'Application settings updated in Firestore.');
+    } catch (err) {
+      addToast('error', 'Settings Save Failed', extractFriendlyFirestoreError(err));
+    } finally {
+      setIsSavingSettings(false);
+    }
   };
 
   const switchSection = (section: AdminSection) => {
@@ -522,14 +1122,26 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
           },
         ]
       : []),
-    {
-      id: 'requests',
-      label: 'Access Requests',
-      icon: FileCheck,
-      accent: 'text-[#D97706]',
-      activeClass: 'bg-[#FEF3C7] border-[#FCD34D] text-[#B45309]',
-      count: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
-    },
+    ...(isSupport
+      ? [
+          {
+            id: 'access_grants' as AdminSection,
+            label: 'Content Access',
+            icon: KeyRound,
+            accent: 'text-[#6D28D9]',
+            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            count: activeGrantsCount,
+          },
+          {
+            id: 'requests' as AdminSection,
+            label: 'Access Requests',
+            icon: FileCheck,
+            accent: 'text-[#D97706]',
+            activeClass: 'bg-[#FEF3C7] border-[#FCD34D] text-[#B45309]',
+            count: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
+          },
+        ]
+      : []),
     ...(isFinance
       ? [
           {
@@ -549,6 +1161,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             icon: Users,
             accent: 'text-[#6D28D9]',
             activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            count: users.length,
           },
           {
             id: 'staff' as AdminSection,
@@ -556,6 +1169,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             icon: UserCheck,
             accent: 'text-[#0284C7]',
             activeClass: 'bg-[#E0F2FE] border-[#7DD3FC] text-[#0369A1]',
+          },
+          {
+            id: 'settings' as AdminSection,
+            label: 'App Settings',
+            icon: Settings,
+            accent: 'text-[#6D28D9]',
+            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
           },
         ]
       : []),
@@ -568,8 +1188,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     },
   ];
 
-  const primaryMobileIds: AdminSection[] = ['overview', 'course_lessons', 'content', 'requests'];
-  const mobilePrimaryItems = navItems.filter((item) => primaryMobileIds.includes(item.id)).slice(0, 4);
+  const primaryMobileIds: AdminSection[] = ['overview', 'good_manners', 'access_grants', 'requests'];
+  const mobilePrimaryItems = navItems
+    .filter((item) => primaryMobileIds.includes(item.id))
+    .slice(0, 4);
   const mobileMoreItems = navItems.filter(
     (item) => !mobilePrimaryItems.some((m) => m.id === item.id)
   );
@@ -709,7 +1331,22 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         </header>
 
         {/* Scrollable Workspace Content */}
-        <main className="flex-1 p-3.5 sm:p-6 pb-24 md:pb-10 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-3.5 sm:p-6 pb-24 md:pb-10 max-w-6xl w-full mx-auto space-y-4">
+          {syncError && (
+            <div className="p-3.5 rounded-2xl bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 text-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0" />
+                <span>{syncError}</span>
+              </div>
+              <button
+                onClick={() => setSyncError(null)}
+                className="text-xs font-bold underline shrink-0 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           <AnimatePresence mode="wait">
             <motion.div
               key={activeSection}
@@ -728,47 +1365,58 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       </div>
                       <div className="min-w-0">
                         <div className="font-display font-extrabold text-sm sm:text-base text-[#1E162B]">
-                          Cloud Firestore Connected
+                          Cloud Firestore Real-Time Sync Active
                         </div>
                         <div className="text-[11px] text-[#6B607C] font-mono truncate">
-                          8 collections live · Real-time school sync active
+                          {activeGrantsCount} active content grants · {pendingRequestsCount} pending requests
                         </div>
                       </div>
                     </div>
 
-                    {isContentManager && (
-                      <button
-                        onClick={() => switchSection('course_lessons')}
-                        className="px-4 py-2.5 min-h-[42px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <GraduationCap className="w-4 h-4" />
-                        <span>Manage Curriculum</span>
-                      </button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {isSupport && (
+                        <button
+                          onClick={() => switchSection('access_grants')}
+                          className="px-4 py-2.5 min-h-[42px] bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#5B21B6] text-xs font-bold rounded-2xl border border-[#DDD6FE] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                          <span>Grant / Revoke Access</span>
+                        </button>
+                      )}
+                      {isContentManager && (
+                        <button
+                          onClick={() => switchSection('course_lessons')}
+                          className="px-4 py-2.5 min-h-[42px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <GraduationCap className="w-4 h-4" />
+                          <span>Manage Curriculum</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* 4 Metric Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
                       <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
-                        <span>Learners</span>
+                        <span>Users</span>
                         <Users className="w-4 h-4 text-[#6D28D9]" />
                       </div>
                       <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
                         {users.length}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Active profiles</div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Firestore profiles</div>
                     </div>
 
                     <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
                       <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
-                        <span>Video Lessons</span>
-                        <Film className="w-4 h-4 text-[#0284C7]" />
+                        <span>Content Grants</span>
+                        <KeyRound className="w-4 h-4 text-[#059669]" />
                       </div>
-                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
-                        {lessons.filter((l) => l.published).length}
+                      <div className="font-display font-extrabold text-2xl text-[#059669] mt-1.5 font-mono tabular-nums">
+                        {activeGrantsCount}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Published items</div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Active unlocked records</div>
                     </div>
 
                     <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
@@ -779,7 +1427,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
                         {manners.filter((m) => m.published).length}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Etiquette guides</div>
+                      <div className="text-[11px] text-[#6B607C] mt-0.5">Etiquette modules</div>
                     </div>
 
                     <button
@@ -817,9 +1465,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           <span className="font-bold font-mono tabular-nums text-[#1E162B]">{games.length}</span>
                         </div>
                         <div className="py-2.5 flex justify-between items-center">
-                          <span className="text-[#6B607C]">Free Previews</span>
-                          <span className="font-bold font-mono tabular-nums text-[#059669]">
-                            {allContent.filter((c) => !c.isPremium).length}
+                          <span className="text-[#6B607C]">Curriculum Lessons</span>
+                          <span className="font-bold font-mono tabular-nums text-[#6D28D9]">
+                            {courseLessons.length}
                           </span>
                         </div>
                       </div>
@@ -862,7 +1510,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
               {/* SECTION 2: SCHOOL COURSE LESSONS */}
               {activeSection === 'course_lessons' && isContentManager && (
-                <CourseLessonsAdminTab currentUser={currentUser} addToast={addToast} />
+                <CourseLessonsAdminTab
+                  currentUser={currentUser}
+                  addToast={addToast}
+                  lessonsFromParent={courseLessons}
+                />
               )}
 
               {/* SECTION 3: CATALOG & VIDEO LESSONS */}
@@ -874,24 +1526,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Catalog & Video Library
                       </h2>
                       <p className="text-xs text-[#6B607C]">
-                        Create and publish standalone video lessons (with YouTube links), manners modules, and games.
+                        Create and publish standalone video lessons, manners modules, and games.
                       </p>
                     </div>
                     <button
-                      onClick={() => {
-                        setEditingItem({
-                          title: '',
-                          category: 'video_lesson',
-                          level: 'Beginner',
-                          durationMinutes: 8,
-                          published: true,
-                          isPremium: false,
-                          topic: 'Grammar',
-                          description: '',
-                          mediaUrl: '',
-                        });
-                        setIsContentModalOpen(true);
-                      }}
+                      onClick={() => openCreateContentModal('video_lesson')}
                       className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
@@ -926,6 +1565,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     <div className="divide-y divide-[#F0EDF8] text-xs">
                       {filteredContent.map((item) => {
                         const vidSrc = parseVideoSource(item.mediaUrl);
+                        const isBusy = togglingContentId === item.id;
                         return (
                           <div
                             key={item.id}
@@ -944,23 +1584,36 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               <div className="text-[11px] text-[#6B607C] truncate">{item.topic}</div>
                             </div>
 
-                            <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                            <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
                               <div className="flex items-center gap-1.5">
+                                {isSupport && item.isPremium && (
+                                  <button
+                                    onClick={() => openGrantAccessModal(item.id)}
+                                    className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] inline-flex items-center gap-1 cursor-pointer"
+                                    title="Grant access to a student"
+                                  >
+                                    <KeyRound className="w-3 h-3" />
+                                    <span>Grant</span>
+                                  </button>
+                                )}
+
                                 <button
                                   onClick={() => handleTogglePremium(item)}
-                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                  disabled={isBusy}
+                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                                     item.isPremium
                                       ? 'bg-[#FEF3C7] text-[#B45309]'
                                       : 'bg-[#D1FAE5] text-[#047857]'
                                   }`}
                                 >
                                   {item.isPremium ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-                                  <span>{item.isPremium ? 'Premium' : 'Free'}</span>
+                                  <span>{isBusy ? '...' : item.isPremium ? 'Premium' : 'Free'}</span>
                                 </button>
 
                                 <button
                                   onClick={() => handleTogglePublish(item)}
-                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
+                                  disabled={isBusy}
+                                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
                                     item.published
                                       ? 'bg-[#EDE9FE] text-[#5B21B6]'
                                       : 'bg-[#F6F4FB] text-[#6B607C]'
@@ -972,10 +1625,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
                               <div className="flex items-center gap-1">
                                 <button
-                                  onClick={() => {
-                                    setEditingItem(item);
-                                    setIsContentModalOpen(true);
-                                  }}
+                                  onClick={() => openEditContentModal(item)}
                                   className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl flex items-center justify-center cursor-pointer"
                                   title="Edit"
                                 >
@@ -1007,28 +1657,27 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Good Manners & Etiquette
                       </h2>
                       <p className="text-xs text-[#6B607C]">
-                        Manage character education, polite speech, and etiquette guides.
+                        Manage character guides, grant/revoke per-student permissions, and update tiers.
                       </p>
                     </div>
-                    <button
-                      onClick={() => {
-                        setEditingItem({
-                          title: '',
-                          category: 'good_manners',
-                          level: 'Beginner',
-                          durationMinutes: 10,
-                          published: true,
-                          isPremium: false,
-                          topic: 'Social Etiquette & Courtesy',
-                          description: '',
-                        });
-                        setIsContentModalOpen(true);
-                      }}
-                      className="px-4 py-2.5 min-h-[44px] bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold rounded-2xl border-b-4 border-rose-900 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Add Manners Topic</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {isSupport && (
+                        <button
+                          onClick={() => openGrantAccessModal(manners[0]?.id)}
+                          className="px-4 py-2.5 min-h-[44px] bg-white hover:bg-[#FAF9FD] text-[#5B21B6] border-2 border-[#DDD6FE] text-xs font-bold rounded-2xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        >
+                          <KeyRound className="w-4 h-4" />
+                          <span>Grant Access</span>
+                        </button>
+                      )}
+                      <button
+                        onClick={() => openCreateContentModal('good_manners')}
+                        className="px-4 py-2.5 min-h-[44px] bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold rounded-2xl border-b-4 border-rose-900 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Add Manners Topic</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5">
@@ -1064,43 +1713,71 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   </div>
 
                   <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
-                    {filteredManners.map((item) => (
-                      <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-semibold text-[#6B607C]">
-                            {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
+                    {filteredManners.map((item) => {
+                      const isBusy = togglingContentId === item.id;
+                      const activeGrantUsers = contentGrants.filter(
+                        (g) => g.contentId === item.id && g.status === 'active'
+                      ).length;
+
+                      return (
+                        <div key={item.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-semibold text-[#6B607C]">
+                              {item.level} · {item.topic} ·{' '}
+                              <span className={item.isPremium ? 'text-amber-700 font-bold' : 'text-[#059669] font-bold'}>
+                                {item.isPremium ? `Premium (${activeGrantUsers} granted)` : 'Free'}
+                              </span>
+                            </div>
+                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                              {item.title}
+                            </div>
                           </div>
-                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">
-                            {item.title}
+                          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                            {isSupport && (
+                              <button
+                                onClick={() => openGrantAccessModal(item.id)}
+                                className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <KeyRound className="w-3 h-3" />
+                                <span>Grant User</span>
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleTogglePremium(item)}
+                              disabled={isBusy}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                item.isPremium ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#D1FAE5] text-[#047857]'
+                              }`}
+                            >
+                              {item.isPremium ? 'Premium' : 'Free'}
+                            </button>
+                            <button
+                              onClick={() => handleTogglePublish(item)}
+                              disabled={isBusy}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                              }`}
+                            >
+                              {item.published ? 'Published' : 'Draft'}
+                            </button>
+                            <button
+                              onClick={() => openEditContentModal(item)}
+                              className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                              title="Edit"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setDeletingContentItem(item)}
+                              className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            onClick={() => handleTogglePublish(item)}
-                            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
-                              item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
-                            }`}
-                          >
-                            {item.published ? 'Published' : 'Draft'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditingItem(item);
-                              setIsContentModalOpen(true);
-                            }}
-                            className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setDeletingContentItem(item)}
-                            className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1118,19 +1795,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       </p>
                     </div>
                     <button
-                      onClick={() => {
-                        setEditingItem({
-                          title: '',
-                          category: 'learning_game',
-                          level: 'Beginner',
-                          durationMinutes: 10,
-                          published: true,
-                          isPremium: false,
-                          topic: 'Vocabulary & Memory',
-                          description: '',
-                        });
-                        setIsContentModalOpen(true);
-                      }}
+                      onClick={() => openCreateContentModal('learning_game')}
                       className="px-4 py-2.5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-2xl border-b-4 border-[#047857] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
@@ -1171,49 +1836,182 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   </div>
 
                   <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
-                    {filteredGames.map((item) => (
-                      <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-semibold text-[#6B607C]">
-                            {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
+                    {filteredGames.map((item) => {
+                      const isBusy = togglingContentId === item.id;
+                      return (
+                        <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[11px] font-semibold text-[#6B607C]">
+                              {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
+                            </div>
+                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                              {item.title}
+                            </div>
                           </div>
-                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">
-                            {item.title}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              onClick={() => handleTogglePremium(item)}
+                              disabled={isBusy}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                item.isPremium ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#D1FAE5] text-[#047857]'
+                              }`}
+                            >
+                              {item.isPremium ? 'Premium' : 'Free'}
+                            </button>
+                            <button
+                              onClick={() => handleTogglePublish(item)}
+                              disabled={isBusy}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                              }`}
+                            >
+                              {item.published ? 'Published' : 'Draft'}
+                            </button>
+                            <button
+                              onClick={() => openEditContentModal(item)}
+                              className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => setDeletingContentItem(item)}
+                              className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            onClick={() => handleTogglePublish(item)}
-                            className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer ${
-                              item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
-                            }`}
-                          >
-                            {item.published ? 'Published' : 'Draft'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setEditingItem(item);
-                              setIsContentModalOpen(true);
-                            }}
-                            className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => setDeletingContentItem(item)}
-                            className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {/* SECTION 6: ACCESS REQUESTS */}
-              {activeSection === 'requests' && (
+              {/* SECTION 6: CONTENT ACCESS PERMISSIONS (/contentAccess) */}
+              {activeSection === 'access_grants' && isSupport && (
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                        Content Access Permissions
+                      </h2>
+                      <p className="text-xs text-[#6B607C]">
+                        Grant or revoke individual Good Manners, Video Lesson, and Curriculum permissions in real time.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => openGrantAccessModal()}
+                      className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Grant Content Access</span>
+                    </button>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search student email, name, or content..."
+                        value={searchGrant}
+                        onChange={(e) => setSearchGrant(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                      />
+                    </div>
+                    <div className="flex gap-1.5">
+                      {(['all', 'active', 'revoked'] as const).map((st) => (
+                        <button
+                          key={st}
+                          onClick={() => setGrantFilter(st)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                            grantFilter === st
+                              ? 'bg-[#6D28D9] text-white'
+                              : 'bg-[#F6F4FB] text-[#6B607C]'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                    {filteredGrants.length === 0 ? (
+                      <div className="p-10 text-center space-y-2 text-[#6B607C]">
+                        <KeyRound className="w-8 h-8 text-[#C4B5FD] mx-auto" />
+                        <p className="font-bold text-[#1E162B]">No content access records match</p>
+                        <p className="text-xs">Use &ldquo;Grant Content Access&rdquo; to unlock a Good Manners or Video item for a user.</p>
+                      </div>
+                    ) : (
+                      filteredGrants.map((grant) => {
+                        const isBusy = busyGrantId === grant.id;
+                        return (
+                          <div
+                            key={grant.id}
+                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]"
+                          >
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-display font-bold text-sm text-[#1E162B]">
+                                  {grant.userName || grant.userId}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
+                                    grant.status === 'active'
+                                      ? 'bg-[#D1FAE5] text-[#047857]'
+                                      : 'bg-[#FFE4E6] text-[#BE123C]'
+                                  }`}
+                                >
+                                  {grant.status}
+                                </span>
+                                <span className="text-[10px] font-mono text-[#6B607C]">
+                                  {grant.source.replace('_', ' ')}
+                                </span>
+                              </div>
+                              <div className="text-xs font-semibold text-[#6D28D9] truncate">
+                                {grant.contentTitle || grant.contentId}{' '}
+                                <span className="font-mono text-[11px] text-[#6B607C]">({grant.contentId})</span>
+                              </div>
+                              <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                                {grant.userEmail || grant.userId} · Updated{' '}
+                                <span suppressHydrationWarning>
+                                  {new Date(grant.updatedAt).toLocaleDateString()}
+                                </span>
+                              </div>
+                            </div>
+
+                            <button
+                              onClick={() => handleToggleExistingGrant(grant)}
+                              disabled={isBusy}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
+                                grant.status === 'active'
+                                  ? 'bg-rose-50 hover:bg-rose-100 text-[#E11D48]'
+                                  : 'bg-[#ECFDF5] hover:bg-emerald-100 text-[#059669]'
+                              }`}
+                            >
+                              {grant.status === 'active' ? (
+                                <>
+                                  <ShieldOff className="w-3.5 h-3.5" />
+                                  <span>{isBusy ? 'Updating...' : 'Revoke Access'}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Unlock className="w-3.5 h-3.5" />
+                                  <span>{isBusy ? 'Updating...' : 'Restore Access'}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 7: ACCESS REQUESTS */}
+              {activeSection === 'requests' && isSupport && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -1221,7 +2019,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Pay Later Access Queue
                       </h2>
                       <p className="text-xs text-[#6B607C]">
-                        Review and approve student access applications.
+                        Approving or declining atomically syncs the user&apos;s Firestore access grant.
                       </p>
                     </div>
                     <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -1260,7 +2058,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             </span>
                           </div>
                           <div className="text-[11px] text-[#6B607C] font-mono truncate">
-                            {req.userEmail} · {req.contentTitle}
+                            {req.userEmail} · {req.contentTitle} ({req.contentId})
                           </div>
                           {req.message && (
                             <p className="text-xs text-[#1E162B] italic line-clamp-1">&ldquo;{req.message}&rdquo;</p>
@@ -1275,7 +2073,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           }}
                           className="px-4 py-2 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] font-bold rounded-xl text-xs shrink-0 self-start sm:self-center cursor-pointer"
                         >
-                          Review
+                          {req.status === 'approved' ? 'Manage / Revoke' : 'Review'}
                         </button>
                       </div>
                     ))}
@@ -1283,7 +2081,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
               )}
 
-              {/* SECTION 7: PAYMENTS */}
+              {/* SECTION 8: PAYMENTS */}
               {activeSection === 'payments' && isFinance && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1292,23 +2090,39 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Payment Records
                       </h2>
                       <p className="text-xs text-[#6B607C]">
-                        Verified receipts and subscription logs.
+                        Verified receipts, gateway references, and manual reconciliation.
                       </p>
                     </div>
-                    <div className="flex gap-1.5">
-                      {(['all', 'verified', 'pending', 'failed'] as const).map((st) => (
-                        <button
-                          key={st}
-                          onClick={() => setPaymentFilter(st)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
-                            paymentFilter === st
-                              ? 'bg-[#6D28D9] text-white'
-                              : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex gap-1.5">
+                        {(['all', 'verified', 'pending', 'failed'] as const).map((st) => (
+                          <button
+                            key={st}
+                            onClick={() => setPaymentFilter(st)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                              paymentFilter === st
+                                ? 'bg-[#6D28D9] text-white'
+                                : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => {
+                          setPaymentForm((prev) => ({
+                            ...prev,
+                            userId: prev.userId || users[0]?.id || '',
+                            currency: appSettings.defaultCurrency || 'USD',
+                          }));
+                          setIsPaymentModalOpen(true);
+                        }}
+                        className="px-3.5 py-2 bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-xl border-b-3 border-[#047857] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Record Payment</span>
+                      </button>
                     </div>
                   </div>
 
@@ -1326,54 +2140,59 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F0EDF8]">
-                          {filteredPayments.map((p) => (
-                            <tr key={p.id} className="hover:bg-[#FAF9FD]">
-                              <td className="py-3 px-4">
-                                <div className="font-bold text-[#1E162B]">{p.userName}</div>
-                                <div className="text-[11px] text-[#6B607C]">{p.userEmail}</div>
-                              </td>
-                              <td className="py-3 px-3 font-mono text-[#6B607C]">{p.providerRef}</td>
-                              <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#1E162B]">
-                                ${p.amount.toFixed(2)} {p.currency}
-                              </td>
-                              <td className="py-3 px-3">
-                                <span
-                                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
-                                    p.status === 'verified'
-                                      ? 'bg-[#D1FAE5] text-[#047857]'
-                                      : p.status === 'failed'
-                                      ? 'bg-[#FFE4E6] text-[#BE123C]'
-                                      : 'bg-[#FEF3C7] text-[#B45309]'
-                                  }`}
-                                >
-                                  {p.status}
-                                </span>
-                              </td>
-                              <td suppressHydrationWarning className="py-3 px-3 font-mono text-[#6B607C]">
-                                {new Date(p.createdAt).toLocaleDateString()}
-                              </td>
-                              <td className="py-3 px-4 text-right">
-                                {p.status === 'pending' ? (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <button
-                                      onClick={() => handlePaymentAction(p.id, 'verified')}
-                                      className="px-2.5 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#047857] font-bold text-[11px] cursor-pointer"
-                                    >
-                                      Verify
-                                    </button>
-                                    <button
-                                      onClick={() => handlePaymentAction(p.id, 'failed')}
-                                      className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#BE123C] font-bold text-[11px] cursor-pointer"
-                                    >
-                                      Fail
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-[#6B607C] capitalize">{p.provider.replace('_', ' ')}</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                          {filteredPayments.map((p) => {
+                            const isBusy = busyPaymentId === p.id;
+                            return (
+                              <tr key={p.id} className="hover:bg-[#FAF9FD]">
+                                <td className="py-3 px-4">
+                                  <div className="font-bold text-[#1E162B]">{p.userName}</div>
+                                  <div className="text-[11px] text-[#6B607C]">{p.userEmail}</div>
+                                </td>
+                                <td className="py-3 px-3 font-mono text-[#6B607C]">{p.providerRef}</td>
+                                <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#1E162B]">
+                                  {p.currency} {p.amount.toFixed(2)}
+                                </td>
+                                <td className="py-3 px-3">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
+                                      p.status === 'verified'
+                                        ? 'bg-[#D1FAE5] text-[#047857]'
+                                        : p.status === 'failed'
+                                        ? 'bg-[#FFE4E6] text-[#BE123C]'
+                                        : 'bg-[#FEF3C7] text-[#B45309]'
+                                    }`}
+                                  >
+                                    {p.status}
+                                  </span>
+                                </td>
+                                <td suppressHydrationWarning className="py-3 px-3 font-mono text-[#6B607C]">
+                                  {new Date(p.createdAt).toLocaleDateString()}
+                                </td>
+                                <td className="py-3 px-4 text-right">
+                                  {p.status === 'pending' ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        onClick={() => handlePaymentAction(p, 'verified')}
+                                        disabled={isBusy}
+                                        className="px-2.5 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#047857] font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                                      >
+                                        {isBusy ? '...' : 'Verify'}
+                                      </button>
+                                      <button
+                                        onClick={() => handlePaymentAction(p, 'failed')}
+                                        disabled={isBusy}
+                                        className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#BE123C] font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                                      >
+                                        Fail
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-[#6B607C] capitalize">{p.provider.replace('_', ' ')}</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -1381,7 +2200,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
               )}
 
-              {/* SECTION 8: USERS */}
+              {/* SECTION 9: USERS */}
               {activeSection === 'users' && isOwner && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1389,28 +2208,41 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
                         User Accounts
                       </h2>
-                      <p className="text-xs text-[#6B607C]">Manage registered learners, permissions, and account access.</p>
+                      <p className="text-xs text-[#6B607C]">
+                        Create, update, suspend, and assign roles across registered user profiles.
+                      </p>
                     </div>
-                    <div className="relative sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={searchUser}
-                        onChange={(e) => setSearchUser(e.target.value)}
-                        placeholder="Search name or email..."
-                        className="w-full pl-9 pr-3 py-2 bg-white border border-[#E4DFEF] rounded-xl text-xs"
-                      />
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="relative sm:w-56">
+                        <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={searchUser}
+                          onChange={(e) => setSearchUser(e.target.value)}
+                          placeholder="Search name or email..."
+                          className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl text-xs"
+                        />
+                      </div>
+                      <button
+                        onClick={openCreateUserModal}
+                        className="px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-xl border-b-3 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <UserPlus className="w-4 h-4" />
+                        <span>Add User</span>
+                      </button>
                     </div>
                   </div>
 
                   <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
                     {filteredUsers.map((u) => {
                       const isSelf = u.id === currentUser?.id;
+                      const isBusy = busyUserId === u.id;
                       return (
                         <div key={u.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
                           <div className="min-w-0">
                             <div className="font-display font-bold text-sm text-[#1E162B] truncate">
-                              {u.displayName} {isSelf && <span className="text-[11px] font-semibold text-[#6D28D9]">(You)</span>}
+                              {u.displayName}{' '}
+                              {isSelf && <span className="text-[11px] font-semibold text-[#6D28D9]">(You)</span>}
                             </div>
                             <div className="text-[11px] text-[#6B607C] truncate">
                               {u.email} · <span className="capitalize font-semibold">{u.role.replace('_', ' ')}</span> ·{' '}
@@ -1420,12 +2252,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             </div>
                           </div>
                           {!isSelf && (
-                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center flex-wrap">
                               <select
                                 value={u.role}
+                                disabled={isBusy}
                                 onChange={(e) => handleUpdateUserRole(u, e.target.value as Role)}
                                 aria-label={`Role for ${u.displayName}`}
-                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] text-[#1E162B] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9]"
+                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] text-[#1E162B] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9] disabled:opacity-50"
                               >
                                 <option value="student">Student</option>
                                 <option value="content_manager">Content Manager</option>
@@ -1434,10 +2267,22 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                 <option value="owner">Owner (Full Admin)</option>
                               </select>
                               <button
-                                onClick={() => handleToggleUserStatus(u)}
-                                className="px-3 py-1.5 rounded-xl bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#6D28D9] font-bold text-xs shrink-0 cursor-pointer"
+                                onClick={() => openEditUserModal(u)}
+                                disabled={isBusy}
+                                className="px-3 py-1.5 rounded-xl bg-white border border-[#E4DFEF] hover:border-[#6D28D9] text-[#1E162B] font-bold text-xs cursor-pointer disabled:opacity-50"
                               >
-                                {u.status === 'active' ? 'Suspend' : 'Activate'}
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => handleToggleUserStatus(u)}
+                                disabled={isBusy}
+                                className={`px-3 py-1.5 rounded-xl font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
+                                  u.status === 'active'
+                                    ? 'bg-rose-50 hover:bg-rose-100 text-[#E11D48]'
+                                    : 'bg-[#ECFDF5] hover:bg-emerald-100 text-[#059669]'
+                                }`}
+                              >
+                                {isBusy ? '...' : u.status === 'active' ? 'Suspend' : 'Activate'}
                               </button>
                             </div>
                           )}
@@ -1448,7 +2293,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
               )}
 
-              {/* SECTION 9: STAFF INVITATIONS */}
+              {/* SECTION 10: STAFF INVITATIONS */}
               {activeSection === 'staff' && isOwner && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1468,29 +2313,150 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   </div>
 
                   <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
-                    {staff.map((inv) => (
-                      <div key={inv.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
-                        <div className="min-w-0">
-                          <div className="font-display font-bold text-sm text-[#1E162B] truncate">{inv.email}</div>
-                          <div className="text-[11px] text-[#6B607C] capitalize">
-                            {inv.role.replace('_', ' ')} · {inv.status}
+                    {staff.map((inv) => {
+                      const isBusy = revokingInviteId === inv.id;
+                      return (
+                        <div key={inv.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                          <div className="min-w-0">
+                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">{inv.email}</div>
+                            <div className="text-[11px] text-[#6B607C] capitalize">
+                              {inv.role.replace('_', ' ')} · {inv.status}
+                            </div>
                           </div>
+                          {inv.status === 'pending' && (
+                            <button
+                              onClick={() => handleRevokeStaff(inv)}
+                              disabled={isBusy}
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#E11D48] font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                            >
+                              {isBusy ? 'Revoking...' : 'Revoke'}
+                            </button>
+                          )}
                         </div>
-                        {inv.status === 'pending' && (
-                          <button
-                            onClick={() => handleRevokeStaff(inv.id)}
-                            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#E11D48] font-bold text-xs shrink-0 cursor-pointer"
-                          >
-                            Revoke
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
-              {/* SECTION 10: AUDIT LOGS */}
+              {/* SECTION 11: APPLICATION SETTINGS */}
+              {activeSection === 'settings' && isOwner && (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      Application Settings
+                    </h2>
+                    <p className="text-xs text-[#6B607C]">
+                      Global school configuration stored in Firestore (`/appSettings/global`) and synced live to learners.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveSettings}
+                    className="bg-white rounded-3xl border border-[#E4DFEF] p-5 sm:p-6 space-y-4 text-xs"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-bold text-[#1E162B] mb-1">School Name</label>
+                        <input
+                          type="text"
+                          value={settingsForm.schoolName}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, schoolName: e.target.value })}
+                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#1E162B] mb-1">Support Email</label>
+                        <input
+                          type="email"
+                          value={settingsForm.supportEmail}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, supportEmail: e.target.value })}
+                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-bold text-[#1E162B] mb-1">Default Currency</label>
+                        <select
+                          value={settingsForm.defaultCurrency}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, defaultCurrency: e.target.value })}
+                          className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                        >
+                          <option value="USD">USD ($)</option>
+                          <option value="NGN">NGN (₦)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="EUR">EUR (€)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#1E162B] mb-1">Announcement Banner (Optional)</label>
+                        <input
+                          type="text"
+                          value={settingsForm.announcementBanner || ''}
+                          onChange={(e) => setSettingsForm({ ...settingsForm, announcementBanner: e.target.value })}
+                          placeholder="e.g. Second Term assessments open next Monday"
+                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-[#F0EDF8]">
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settingsForm.allowPayLaterRequests}
+                          onChange={(e) =>
+                            setSettingsForm({ ...settingsForm, allowPayLaterRequests: e.target.checked })
+                          }
+                          className="rounded text-[#6D28D9]"
+                        />
+                        <span className="font-semibold text-[#1E162B]">
+                          Allow Students to Submit Pay Later Access Requests
+                        </span>
+                      </label>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(settingsForm.requireAuthForFreePreviews)}
+                          onChange={(e) =>
+                            setSettingsForm({
+                              ...settingsForm,
+                              requireAuthForFreePreviews: e.target.checked,
+                            })
+                          }
+                          className="rounded text-[#6D28D9]"
+                        />
+                        <span className="font-semibold text-[#1E162B]">
+                          Encourage Student Sign-In for Free Preview Modules
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-[#F0EDF8]">
+                      <span suppressHydrationWarning className="text-[11px] text-[#6B607C] font-mono">
+                        Last updated: {new Date(appSettings.updatedAt || DEFAULT_APP_SETTINGS.updatedAt).toLocaleString()}
+                      </span>
+                      <button
+                        type="submit"
+                        disabled={isSavingSettings}
+                        className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>{isSavingSettings ? 'Saving Settings...' : 'Save Settings'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* SECTION 12: AUDIT LOGS */}
               {activeSection === 'logs' && (
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1498,7 +2464,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
                         Audit Activity Logs
                       </h2>
-                      <p className="text-xs text-[#6B607C]">Chronological log of admin actions and reviews.</p>
+                      <p className="text-xs text-[#6B607C]">Immutable chronological log of admin actions and permissions.</p>
                     </div>
                     <div className="relative sm:w-64">
                       <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1559,7 +2525,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     isActive ? 'text-[#1E162B]' : 'text-[#6B607C]'
                   }`}
                 >
-                  {item.id === 'course_lessons' ? 'Curriculum' : item.id === 'content' ? 'Catalog' : item.id === 'requests' ? 'Requests' : 'Overview'}
+                  {item.id === 'good_manners'
+                    ? 'Manners'
+                    : item.id === 'access_grants'
+                    ? 'Access'
+                    : item.id === 'requests'
+                    ? 'Requests'
+                    : 'Overview'}
                 </span>
                 {item.id === 'requests' && pendingRequestsCount > 0 && (
                   <span className="absolute top-1 right-3 px-1 min-w-[16px] h-4 rounded-full bg-[#F59E0B] text-white text-[9px] font-mono font-bold flex items-center justify-center">
@@ -1640,11 +2612,104 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         </div>
       )}
 
-      {/* MODAL: Content Editor (with YouTube & MP4 mediaUrl input) */}
+      {/* MODAL: Grant Content Access to User */}
+      {isGrantModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => !isSavingGrant && setIsGrantModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+                Grant Content Access
+              </h3>
+              <button
+                onClick={() => !isSavingGrant && setIsGrantModalOpen(false)}
+                className="w-8 h-8 rounded-xl hover:bg-[#F6F4FB] flex items-center justify-center text-[#6B607C] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitGrantAccess} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Student / User Account</label>
+                <select
+                  value={grantUserId}
+                  onChange={(e) => setGrantUserId(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  required
+                >
+                  <option value="">Select a user...</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.displayName} ({u.email}) — {u.status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">
+                  Target Module (Good Manners / Video / Course)
+                </label>
+                <select
+                  value={grantContentId}
+                  onChange={(e) => setGrantContentId(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  required
+                >
+                  <option value="">Select content item...</option>
+                  {grantableTargets.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      [{item.category.replace('_', ' ')}] {item.title} {item.isPremium ? '(Premium)' : '(Free)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Admin Note (Optional)</label>
+                <input
+                  type="text"
+                  value={grantNotes}
+                  onChange={(e) => setGrantNotes(e.target.value)}
+                  placeholder="e.g. Approved fee waiver or bank transfer verified"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSavingGrant}
+                  onClick={() => setIsGrantModalOpen(false)}
+                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingGrant}
+                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{isSavingGrant ? 'Saving Grant...' : 'Grant Access Now'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Content Editor */}
       {isContentModalOpen && editingItem && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setIsContentModalOpen(false)}
+          onClick={() => !isSavingContent && setIsContentModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1659,7 +2724,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 {editingItem.id ? 'Edit Catalog Item' : 'Create Catalog Item'}
               </h3>
               <button
-                onClick={() => setIsContentModalOpen(false)}
+                onClick={() => !isSavingContent && setIsContentModalOpen(false)}
                 className="w-8 h-8 rounded-xl hover:bg-[#F0EDF8] flex items-center justify-center text-[#6B607C] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1667,6 +2732,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             </div>
 
             <form onSubmit={handleSaveContent} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+              {contentModalError && (
+                <div className="p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 rounded-xl font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0" />
+                  <span>{contentModalError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold text-[#1E162B] mb-1">Title</label>
                 <input
@@ -1764,6 +2836,42 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 )}
               </div>
 
+              {editingItem.category === 'good_manners' && (
+                <div className="p-3.5 bg-[#FFF1F2]/60 rounded-2xl border border-[#FDA4AF]/60 space-y-3">
+                  <div className="font-bold text-[#BE123C]">Good Manners Practice & Reflection (Protected)</div>
+                  <div>
+                    <label className="block font-semibold text-[#1E162B] mb-1">Polite Behavior Example</label>
+                    <input
+                      type="text"
+                      value={goodExampleDraft}
+                      onChange={(e) => setGoodExampleDraft(e.target.value)}
+                      placeholder="e.g. Saying 'Excuse me, may I pass?' calmly"
+                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#1E162B] mb-1">Behavior to Avoid</label>
+                    <input
+                      type="text"
+                      value={avoidExampleDraft}
+                      onChange={(e) => setAvoidExampleDraft(e.target.value)}
+                      placeholder="e.g. Pushing past someone without speaking"
+                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#1E162B] mb-1">Personal Reflection Question</label>
+                    <input
+                      type="text"
+                      value={reflectionPromptDraft}
+                      onChange={(e) => setReflectionPromptDraft(e.target.value)}
+                      placeholder="e.g. How did politeness help you today?"
+                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-[#1E162B] mb-1">Topic</label>
@@ -1780,6 +2888,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   <label className="block font-bold text-[#1E162B] mb-1">Duration (Mins)</label>
                   <input
                     type="number"
+                    min="1"
                     value={editingItem.durationMinutes || 8}
                     onChange={(e) => setEditingItem({ ...editingItem, durationMinutes: Number(e.target.value) })}
                     className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
@@ -1812,17 +2921,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               <div className="flex justify-end gap-2 pt-4 border-t border-[#F0EDF8]">
                 <button
                   type="button"
+                  disabled={isSavingContent}
                   onClick={() => setIsContentModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] rounded-xl text-[#1E162B] font-bold cursor-pointer"
+                  className="px-4 py-2.5 bg-[#F6F4FB] rounded-xl text-[#1E162B] font-bold cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
+                  disabled={isSavingContent}
+                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Save Item</span>
+                  <span>{isSavingContent ? 'Saving to Firestore...' : 'Save Item'}</span>
                 </button>
               </div>
             </form>
@@ -1834,7 +2945,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {isReviewModalOpen && reviewingRequest && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setIsReviewModalOpen(false)}
+          onClick={() => !isReviewingRequest && setIsReviewModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1846,7 +2957,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
             <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs space-y-1">
               <div><strong>Student:</strong> {reviewingRequest.userName} ({reviewingRequest.userEmail})</div>
-              <div><strong>Lesson:</strong> {reviewingRequest.contentTitle}</div>
+              <div><strong>Content:</strong> {reviewingRequest.contentTitle} ({reviewingRequest.contentId})</div>
+              <div><strong>Current Status:</strong> <span className="uppercase font-bold">{reviewingRequest.status}</span></div>
               <div><strong>Note:</strong> &ldquo;{reviewingRequest.message}&rdquo;</div>
             </div>
 
@@ -1864,26 +2976,264 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={isReviewingRequest}
                 onClick={() => setIsReviewModalOpen(false)}
-                className="px-3.5 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+                className="px-3.5 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
+                disabled={isReviewingRequest}
                 onClick={() => handleReview('declined')}
-                className="px-3.5 py-2 bg-[#E11D48] hover:bg-rose-700 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="px-3.5 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
-                Decline
+                {isReviewingRequest ? 'Saving...' : reviewingRequest.status === 'approved' ? 'Revoke Access' : 'Decline'}
               </button>
               <button
                 type="button"
+                disabled={isReviewingRequest}
                 onClick={() => handleReview('approved')}
-                className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
-                Approve
+                {isReviewingRequest ? 'Saving...' : 'Approve & Grant'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Create / Edit User */}
+      {isUserModalOpen && isOwner && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => !isSavingUser && setIsUserModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              {editingUser ? 'Edit User Profile' : 'Create User Profile'}
+            </h3>
+
+            <form onSubmit={handleSaveUserModal} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Full Name</label>
+                <input
+                  type="text"
+                  value={userForm.displayName}
+                  onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })}
+                  placeholder="Amina Bello"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Email</label>
+                <input
+                  type="email"
+                  value={userForm.email}
+                  onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                  placeholder="student@example.com"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Role</label>
+                  <select
+                    value={userForm.role}
+                    onChange={(e) => setUserForm({ ...userForm, role: e.target.value as Role })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  >
+                    <option value="student">Student</option>
+                    <option value="content_manager">Content Manager</option>
+                    <option value="customer_support">Customer Support</option>
+                    <option value="payment_manager">Payment Manager</option>
+                    <option value="owner">Owner</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Status</label>
+                  <select
+                    value={userForm.status}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, status: e.target.value as 'active' | 'suspended' })
+                    }
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  >
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Learning Level</label>
+                <select
+                  value={userForm.learningLevel}
+                  onChange={(e) =>
+                    setUserForm({ ...userForm, learningLevel: e.target.value as LearningLevel })
+                  }
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                >
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isSavingUser}
+                  onClick={() => setIsUserModalOpen(false)}
+                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingUser}
+                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
+                >
+                  {isSavingUser ? 'Saving...' : editingUser ? 'Save User' : 'Create User'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Record Payment */}
+      {isPaymentModalOpen && isFinance && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => !isRecordingPayment && setIsPaymentModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+          >
+            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              Record Student Payment
+            </h3>
+
+            <form onSubmit={handleRecordPayment} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Student</label>
+                <select
+                  value={paymentForm.userId}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, userId: e.target.value })}
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  required
+                >
+                  <option value="">Select student...</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.displayName} ({u.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Provider</label>
+                  <select
+                    value={paymentForm.provider}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        provider: e.target.value as PaymentRecord['provider'],
+                      })
+                    }
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl"
+                  >
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="card">Card</option>
+                    <option value="mobile_money">Mobile Money</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Status</label>
+                  <select
+                    value={paymentForm.status}
+                    onChange={(e) =>
+                      setPaymentForm({
+                        ...paymentForm,
+                        status: e.target.value as PaymentRecord['status'],
+                      })
+                    }
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl"
+                  >
+                    <option value="verified">Verified</option>
+                    <option value="pending">Pending</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Amount</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-[#1E162B] mb-1">Currency</label>
+                  <input
+                    type="text"
+                    value={paymentForm.currency}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, currency: e.target.value })}
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono uppercase"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#1E162B] mb-1">Provider Reference</label>
+                <input
+                  type="text"
+                  value={paymentForm.providerRef}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, providerRef: e.target.value })}
+                  placeholder="TRF-90211-GSP"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                  required
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={isRecordingPayment}
+                  onClick={() => setIsPaymentModalOpen(false)}
+                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRecordingPayment}
+                  className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
+                >
+                  {isRecordingPayment ? 'Recording...' : 'Record Payment'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1892,7 +3242,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {isStaffModalOpen && isOwner && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setIsStaffModalOpen(false)}
+          onClick={() => !isSendingInvite && setIsStaffModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1935,6 +3285,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={isSendingInvite}
                   onClick={() => setIsStaffModalOpen(false)}
                   className="px-4 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
                 >
@@ -1942,9 +3293,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] text-white rounded-xl text-xs font-bold cursor-pointer"
+                  disabled={isSendingInvite}
+                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  Send Invite
+                  {isSendingInvite ? 'Sending...' : 'Send Invite'}
                 </button>
               </div>
             </form>
@@ -1956,7 +3308,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {deletingContentItem && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => setDeletingContentItem(null)}
+          onClick={() => !isDeletingContent && setDeletingContentItem(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1991,7 +3343,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isDeletingContent}
                 onClick={confirmDeleteContent}
-                className="px-4 py-2 bg-[#E11D48] hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{isDeletingContent ? 'Deleting...' : 'Delete'}</span>

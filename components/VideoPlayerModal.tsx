@@ -59,51 +59,69 @@ export default function VideoPlayerModal({
   const [quizSelection, setQuizSelection] = useState<number | null>(null);
   const [quizAnswered, setQuizAnswered] = useState(false);
 
-  const [verifyingAccess, setVerifyingAccess] = useState(false);
-  const [serverAccessAllowed, setServerAccessAllowed] = useState<boolean | null>(null);
-  const [accessReason, setAccessReason] = useState<string>('');
-  const [protectedPayload, setProtectedPayload] = useState<ProtectedContent | null>(null);
+  const [verificationState, setVerificationState] = useState<{
+    key: string;
+    hasAccess: boolean;
+    reason: string;
+    protectedPayload: ProtectedContent | null;
+  } | null>(null);
+
+  const verificationKey = lesson
+    ? `${lesson.id}|${currentUser?.id || 'anon'}|${grantedContentAccess
+        .filter((g) => g.contentId === lesson.id)
+        .map((g) => g.status)
+        .join(',')}`
+    : '';
 
   useEffect(() => {
     let mounted = true;
-    if (!lesson) {
-      setServerAccessAllowed(null);
-      setProtectedPayload(null);
-      setAccessReason('');
-      return;
-    }
+    if (!lesson) return;
 
-    setIsPlaying(false);
-    setCurrentTime(0);
-    setQuizSelection(null);
-    setQuizAnswered(false);
-    setVerifyingAccess(true);
-
+    const reqKey = verificationKey;
     verifyContentAccess(lesson.id, lesson.isPremium)
       .then((res) => {
         if (!mounted) return;
-        setServerAccessAllowed(res.hasAccess);
-        setAccessReason(res.reason || '');
-        setProtectedPayload(res.protectedPayload || null);
+        setIsPlaying(false);
+        setCurrentTime(0);
+        setQuizSelection(null);
+        setQuizAnswered(false);
+        setVerificationState({
+          key: reqKey,
+          hasAccess: res.hasAccess,
+          reason: res.reason || '',
+          protectedPayload: res.protectedPayload || null,
+        });
       })
       .catch(() => {
         if (!mounted) return;
-        setServerAccessAllowed(false);
-        setAccessReason('error');
-        setProtectedPayload(null);
-      })
-      .finally(() => {
-        if (mounted) setVerifyingAccess(false);
+        setVerificationState({
+          key: reqKey,
+          hasAccess: false,
+          reason: 'error',
+          protectedPayload: null,
+        });
       });
 
     return () => {
       mounted = false;
     };
-  }, [lesson, currentUser?.id, grantedContentAccess, verifyContentAccess]);
+  }, [lesson, verificationKey, verifyContentAccess]);
 
   const durationSec = (lesson?.durationMinutes || 8) * 60;
   const bookmarked = lesson ? isBookmarked(lesson.id) : false;
   const completed = lesson ? isCompleted(lesson.id) : false;
+
+  const verifyingAccess = Boolean(lesson?.isPremium && verificationState?.key !== verificationKey);
+  const serverAccessAllowed = lesson
+    ? lesson.isPremium
+      ? verificationState?.key === verificationKey
+        ? verificationState.hasAccess
+        : null
+      : true
+    : null;
+  const accessReason = verificationState?.key === verificationKey ? verificationState.reason : '';
+  const protectedPayload =
+    verificationState?.key === verificationKey ? verificationState.protectedPayload : null;
 
   const clientAllowed = lesson ? hasContentAccess(lesson.id, lesson.isPremium) : false;
   const isUnlocked = lesson

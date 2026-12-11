@@ -46,50 +46,66 @@ export default function GoodMannersDetailModal({
   const [reflectionAnswer, setReflectionAnswer] = useState('');
   const [reflectionSaved, setReflectionSaved] = useState(false);
 
-  const [verifyingAccess, setVerifyingAccess] = useState(false);
-  const [serverAccessAllowed, setServerAccessAllowed] = useState<boolean | null>(null);
-  const [accessReason, setAccessReason] = useState<string>('');
-  const [protectedPayload, setProtectedPayload] = useState<ProtectedContent | null>(null);
+  const [verificationState, setVerificationState] = useState<{
+    key: string;
+    hasAccess: boolean;
+    reason: string;
+    protectedPayload: ProtectedContent | null;
+  } | null>(null);
+
+  const verificationKey = item
+    ? `${item.id}|${currentUser?.id || 'anon'}|${grantedContentAccess
+        .filter((g) => g.contentId === item.id)
+        .map((g) => g.status)
+        .join(',')}`
+    : '';
 
   useEffect(() => {
     let mounted = true;
-    if (!item) {
-      setServerAccessAllowed(null);
-      setProtectedPayload(null);
-      setAccessReason('');
-      return;
-    }
+    if (!item) return;
 
-    setReflectionAnswer('');
-    setReflectionSaved(false);
-    setVerifyingAccess(true);
-
+    const reqKey = verificationKey;
     verifyContentAccess(item.id, item.isPremium)
       .then((res) => {
         if (!mounted) return;
-        setServerAccessAllowed(res.hasAccess);
-        setAccessReason(res.reason || '');
-        setProtectedPayload(res.protectedPayload || null);
+        setReflectionAnswer('');
+        setReflectionSaved(false);
+        setVerificationState({
+          key: reqKey,
+          hasAccess: res.hasAccess,
+          reason: res.reason || '',
+          protectedPayload: res.protectedPayload || null,
+        });
       })
       .catch(() => {
         if (!mounted) return;
-        setServerAccessAllowed(false);
-        setAccessReason('error');
-        setProtectedPayload(null);
-      })
-      .finally(() => {
-        if (mounted) setVerifyingAccess(false);
+        setVerificationState({
+          key: reqKey,
+          hasAccess: false,
+          reason: 'error',
+          protectedPayload: null,
+        });
       });
 
     return () => {
       mounted = false;
     };
-  }, [item, currentUser?.id, grantedContentAccess, verifyContentAccess]);
+  }, [item, verificationKey, verifyContentAccess]);
 
   if (!item) return null;
 
   const bookmarked = isBookmarked(item.id);
   const completed = isCompleted(item.id);
+
+  const verifyingAccess = Boolean(item.isPremium && verificationState?.key !== verificationKey);
+  const serverAccessAllowed = item.isPremium
+    ? verificationState?.key === verificationKey
+      ? verificationState.hasAccess
+      : null
+    : true;
+  const accessReason = verificationState?.key === verificationKey ? verificationState.reason : '';
+  const protectedPayload =
+    verificationState?.key === verificationKey ? verificationState.protectedPayload : null;
 
   // Authoritative gate: both client listener state and server verification must allow access
   const clientAllowed = hasContentAccess(item.id, item.isPremium);

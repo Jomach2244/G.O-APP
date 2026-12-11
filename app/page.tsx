@@ -208,28 +208,38 @@ function MainApp() {
   // Handle URL query deep links (?tab=manners&id=gm-05 or ?tab=lessons&id=vl-05)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab') as AppNavTab | null;
     const idParam = params.get('id');
-
     const validTabs: AppNavTab[] = ['home', 'curriculum', 'lessons', 'manners', 'games', 'mylearning'];
-    if (tabParam && validTabs.includes(tabParam)) {
-      setCurrentTab(tabParam);
-    }
 
-    if (idParam) {
-      const matchedManners = manners.find((m) => m.id === idParam);
-      if (matchedManners) {
-        setCurrentTab('manners');
-        setSelectedManners(matchedManners);
-        return;
+    if (!tabParam && !idParam) return;
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (tabParam && validTabs.includes(tabParam)) {
+        setCurrentTab(tabParam);
       }
-      const matchedLesson = lessons.find((l) => l.id === idParam);
-      if (matchedLesson) {
-        setCurrentTab('lessons');
-        setSelectedLesson(matchedLesson);
+
+      if (idParam) {
+        const matchedManners = manners.find((m) => m.id === idParam);
+        if (matchedManners) {
+          setCurrentTab('manners');
+          setSelectedManners(matchedManners);
+          return;
+        }
+        const matchedLesson = lessons.find((l) => l.id === idParam);
+        if (matchedLesson) {
+          setCurrentTab('lessons');
+          setSelectedLesson(matchedLesson);
+        }
       }
-    }
+    });
+
+    return () => {
+      active = false;
+    };
   }, [lessons, manners]);
 
   // Global keyboard shortcut: Cmd+K / Ctrl+K opens quick command palette

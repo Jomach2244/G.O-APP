@@ -42,6 +42,7 @@ export default function WeeklyLessonsView({
   weekNumber,
   lessonsVersion = 0,
   onBackToCurriculum,
+  onRequestAccess,
   onOpenGamesTab,
   initialLessonId,
 }: WeeklyLessonsViewProps) {
@@ -80,25 +81,45 @@ export default function WeeklyLessonsView({
     return lessons.length > 0 ? lessons[0] : null;
   }, [lessons, activeLessonId]);
 
-  const [serverCourseAllowed, setServerCourseAllowed] = useState<boolean | null>(null);
+  const [serverCourseResult, setServerCourseResult] = useState<{
+    key: string;
+    hasAccess: boolean;
+  } | null>(null);
+
+  const courseAccessKey = activeLesson
+    ? `${activeLesson.id}|${currentUser?.id || 'anon'}|${grantedContentAccess
+        .filter((g) => g.contentId === activeLesson.id)
+        .map((g) => g.status)
+        .join(',')}`
+    : '';
+
   useEffect(() => {
     let mounted = true;
-    if (!activeLesson?.isPremium) {
-      setServerCourseAllowed(true);
+    if (!activeLesson?.isPremium || !activeLesson?.id) {
       return;
     }
-    setServerCourseAllowed(null);
+    const reqKey = courseAccessKey;
     verifyContentAccess(activeLesson.id, activeLesson.isPremium)
       .then((res) => {
-        if (mounted) setServerCourseAllowed(res.hasAccess);
+        if (mounted) {
+          setServerCourseResult({ key: reqKey, hasAccess: res.hasAccess });
+        }
       })
       .catch(() => {
-        if (mounted) setServerCourseAllowed(false);
+        if (mounted) {
+          setServerCourseResult({ key: reqKey, hasAccess: false });
+        }
       });
     return () => {
       mounted = false;
     };
-  }, [activeLesson?.id, activeLesson?.isPremium, currentUser?.id, grantedContentAccess, verifyContentAccess]);
+  }, [activeLesson?.id, activeLesson?.isPremium, courseAccessKey, verifyContentAccess]);
+
+  const serverCourseAllowed = !activeLesson?.isPremium
+    ? true
+    : serverCourseResult?.key === courseAccessKey
+      ? serverCourseResult.hasAccess
+      : null;
 
   const videoSource = useMemo(
     () => parseVideoSource(activeLesson?.videoUrl),
@@ -284,7 +305,16 @@ export default function WeeklyLessonsView({
           {activeLesson && (
             <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
               {/* Video Player Stage */}
-              {isLessonLocked ? (
+              {activeLesson.isPremium && serverCourseAllowed === null && !isAdmin ? (
+                <div className="relative aspect-video w-full bg-[#1E162B] overflow-hidden flex items-center justify-center p-6 text-center text-white">
+                  <div className="space-y-2.5">
+                    <div className="w-10 h-10 rounded-full border-3 border-purple-300 border-t-transparent animate-spin mx-auto" />
+                    <p className="text-xs font-semibold text-purple-200">
+                      Verifying lesson access permission...
+                    </p>
+                  </div>
+                </div>
+              ) : isLessonLocked ? (
                 <div className="relative aspect-video w-full bg-[#1E162B] overflow-hidden flex items-center justify-center p-6 text-center text-white">
                   <Image
                     src={activeLesson.thumbnail || '/images/category_video_lessons.jpg'}
@@ -298,11 +328,39 @@ export default function WeeklyLessonsView({
                       <Lock className="w-6 h-6 text-[#F59E0B]" />
                     </div>
                     <h4 className="font-display font-extrabold text-base sm:text-lg">
-                      Student Account Required
+                      {currentUser ? 'Premium Curriculum Lesson' : 'Student Account Required'}
                     </h4>
                     <p className="text-xs text-white/80 leading-relaxed">
-                      Sign in with your student account to unlock this premium video lesson.
+                      {currentUser
+                        ? 'Your account does not currently have active permission for this premium lesson. Request Pay Later access below.'
+                        : 'Sign in with your student account and request access to unlock this premium video lesson.'}
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.playClick();
+                        onRequestAccess({
+                          id: activeLesson.id,
+                          title: activeLesson.title,
+                          slug: activeLesson.slug,
+                          description: activeLesson.description,
+                          category: 'video_lesson',
+                          thumbnail: activeLesson.thumbnail,
+                          isPremium: activeLesson.isPremium,
+                          level: 'Beginner',
+                          durationMinutes: activeLesson.durationMinutes,
+                          published: activeLesson.isPublished ?? true,
+                          topic: activeLesson.topic,
+                          createdAt: activeLesson.createdAt,
+                          updatedAt: activeLesson.createdAt,
+                          viewCount: 0,
+                        });
+                      }}
+                      className="px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-0.5 transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Request Access (Pay Later)</span>
+                    </button>
                   </div>
                 </div>
               ) : (

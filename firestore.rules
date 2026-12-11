@@ -8,9 +8,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Health-check endpoint (read-only ping)
+    match /test/connection {
+      allow get: if true;
+    }
+
     // Global Helper Primitives
     function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128;
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -25,31 +30,67 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Authorized Owner Check: Verified account UID, owner email, custom claims, or verified database role
+    function hasActiveUserDoc() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function activeUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // Verified Owner / Root Admin Check (requires verified email when matching by email)
     function isOwner() {
       return isSignedIn() && (
         request.auth.uid == 'NGxoTGmMotNnwzd2Dv4kuepyymy2' ||
-        ('email' in request.auth.token && (request.auth.token.email == 'johnmaduka2244@gmail.com' || request.auth.token.email.lower() == 'johnmaduka2244@gmail.com')) ||
-        ('admin' in request.auth.token && request.auth.token.admin == true) ||
-        ('role' in request.auth.token && (request.auth.token.role == 'owner' || request.auth.token.role == 'content_manager')) ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['owner', 'content_manager']))
+        (request.auth.token.email_verified == true &&
+          'email' in request.auth.token &&
+          request.auth.token.email.lower() == 'johnmaduka2244@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (hasActiveUserDoc() && activeUserRole() == 'owner')
       );
     }
 
+    function isContentAdmin() {
+      return isOwner() || (hasActiveUserDoc() && activeUserRole() == 'content_manager');
+    }
+
+    function isSupportAdmin() {
+      return isOwner() || (hasActiveUserDoc() && activeUserRole() in ['customer_support', 'content_manager', 'payment_manager']);
+    }
+
+    function isFinanceAdmin() {
+      return isOwner() || (hasActiveUserDoc() && activeUserRole() == 'payment_manager');
+    }
+
     function isAdmin() {
-      return isOwner();
+      return isOwner() || (hasActiveUserDoc() && activeUserRole() in ['owner', 'content_manager', 'customer_support', 'payment_manager']);
+    }
+
+    function hasActiveContentAccess(userId, contentId) {
+      return exists(/databases/$(database)/documents/contentAccess/$(userId + '__' + contentId)) &&
+        get(/databases/$(database)/documents/contentAccess/$(userId + '__' + contentId)).data.status == 'active';
+    }
+
+    function isFreeContent(contentId) {
+      return (exists(/databases/$(database)/documents/content/$(contentId)) &&
+        get(/databases/$(database)/documents/content/$(contentId)).data.isPremium == false) ||
+        (exists(/databases/$(database)/documents/courseLessons/$(contentId)) &&
+        get(/databases/$(database)/documents/courseLessons/$(contentId)).data.isPremium == false);
     }
 
     // Entity Validators
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'displayName', 'email', 'role', 'status', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'displayName', 'email', 'role', 'status', 'createdAt', 'learningLevel', 'photoUrl', 'avatar']) &&
-        data.id is string && data.id.size() <= 128 &&
+        data.keys().hasOnly(['id', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt', 'learningLevel', 'photoUrl', 'avatar']) &&
+        isValidId(data.id) &&
         data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
-        data.email is string && data.email.size() <= 150 &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
         data.role in ['student', 'owner', 'content_manager', 'customer_support', 'payment_manager'] &&
         data.status in ['active', 'suspended'] &&
+        data.createdAt is string && data.createdAt.size() <= 100 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
         (!('learningLevel' in data) || (data.learningLevel is string && data.learningLevel.size() <= 50)) &&
         (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
         (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500));
@@ -57,12 +98,13 @@ service cloud.firestore {
 
     function isValidProgress(data) {
       return data.keys().hasAll(['userId']) &&
-        data.userId is string && data.userId.size() <= 128 &&
-        (!('completedLessonIds' in data) || (data.completedLessonIds is list && data.completedLessonIds.size() <= 500)) &&
-        (!('bookmarkedLessonIds' in data) || (data.bookmarkedLessonIds is list && data.bookmarkedLessonIds.size() <= 500)) &&
+        data.keys().hasOnly(['userId', 'completedLessonIds', 'bookmarkedLessonIds', 'inProgressLessonIds', 'courseLessonProgress', 'lastWatchedLesson', 'gameScores', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        (!('completedLessonIds' in data) || (data.completedLessonIds is list && data.completedLessonIds.size() <= 500 && (data.completedLessonIds.size() == 0 || data.completedLessonIds[0] is string))) &&
+        (!('bookmarkedLessonIds' in data) || (data.bookmarkedLessonIds is list && data.bookmarkedLessonIds.size() <= 500 && (data.bookmarkedLessonIds.size() == 0 || data.bookmarkedLessonIds[0] is string))) &&
         (!('inProgressLessonIds' in data) || (data.inProgressLessonIds is list && data.inProgressLessonIds.size() <= 500)) &&
         (!('courseLessonProgress' in data) || data.courseLessonProgress is map) &&
-        (!('lastWatchedLesson' in data) || data.lastWatchedLesson is map) &&
+        (!('lastWatchedLesson' in data) || data.lastWatchedLesson == null || data.lastWatchedLesson is map) &&
         (!('gameScores' in data) || data.gameScores is map) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
@@ -77,9 +119,9 @@ service cloud.firestore {
           'notes', 'keyVocabulary', 'quizQuestions', 'practicePrompt',
           'createdAt', 'updatedAt'
         ]) &&
-        data.id is string && data.id.size() <= 128 &&
-        data.classId is string && data.classId.size() <= 50 &&
-        data.termId is string && data.termId.size() <= 50 &&
+        isValidId(data.id) &&
+        data.classId is string && data.classId.size() > 0 && data.classId.size() <= 50 &&
+        data.termId is string && data.termId.size() > 0 && data.termId.size() <= 50 &&
         data.weekNumber is number && data.weekNumber >= 1 && data.weekNumber <= 52 &&
         data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
         (!('lessonOrder' in data) || (data.lessonOrder is number && data.lessonOrder >= 1 && data.lessonOrder <= 100)) &&
@@ -95,10 +137,10 @@ service cloud.firestore {
         (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 36000)) &&
         (!('isPremium' in data) || data.isPremium is bool) &&
         (!('isPublished' in data) || data.isPublished is bool) &&
-        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50)) &&
-        (!('learningObjectives' in data) || (data.learningObjectives is list && data.learningObjectives.size() <= 50)) &&
-        (!('notes' in data) || (data.notes is list && data.notes.size() <= 50)) &&
-        (!('keyVocabulary' in data) || (data.keyVocabulary is list && data.keyVocabulary.size() <= 50)) &&
+        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
+        (!('learningObjectives' in data) || (data.learningObjectives is list && data.learningObjectives.size() <= 50 && (data.learningObjectives.size() == 0 || data.learningObjectives[0] is string))) &&
+        (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+        (!('keyVocabulary' in data) || (data.keyVocabulary is list && data.keyVocabulary.size() <= 50 && (data.keyVocabulary.size() == 0 || data.keyVocabulary[0] is string))) &&
         (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50)) &&
         (!('practicePrompt' in data) || (data.practicePrompt is string && data.practicePrompt.size() <= 2000)) &&
         (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 100)) &&
@@ -107,9 +149,15 @@ service cloud.firestore {
 
     function isValidContentItem(data) {
       return data.keys().hasAll(['id', 'title', 'slug', 'category', 'thumbnail', 'level', 'published']) &&
-        data.id is string && data.id.size() <= 128 &&
+        data.keys().hasOnly([
+          'id', 'title', 'slug', 'description', 'category', 'thumbnail', 'mediaUrl',
+          'isPremium', 'level', 'durationMinutes', 'published', 'topic',
+          'objectives', 'notes', 'transcript', 'reflectionQuestions',
+          'practicalExamples', 'quizQuestions', 'viewCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
         data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
-        data.slug is string && data.slug.size() <= 200 &&
+        data.slug is string && data.slug.size() > 0 && data.slug.size() <= 200 &&
         data.category in ['video_lesson', 'good_manners', 'learning_game'] &&
         data.thumbnail is string && data.thumbnail.size() <= 2000 &&
         data.level in ['Beginner', 'Intermediate', 'Advanced'] &&
@@ -119,10 +167,10 @@ service cloud.firestore {
         (!('isPremium' in data) || data.isPremium is bool) &&
         (!('durationMinutes' in data) || (data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600)) &&
         (!('topic' in data) || (data.topic is string && data.topic.size() <= 200)) &&
-        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50)) &&
-        (!('notes' in data) || (data.notes is list && data.notes.size() <= 50)) &&
+        (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
+        (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
         (!('transcript' in data) || (data.transcript is string && data.transcript.size() <= 10000)) &&
-        (!('reflectionQuestions' in data) || (data.reflectionQuestions is list && data.reflectionQuestions.size() <= 50)) &&
+        (!('reflectionQuestions' in data) || (data.reflectionQuestions is list && data.reflectionQuestions.size() <= 50 && (data.reflectionQuestions.size() == 0 || data.reflectionQuestions[0] is string))) &&
         (!('practicalExamples' in data) || (data.practicalExamples is list && data.practicalExamples.size() <= 50)) &&
         (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50)) &&
         (!('viewCount' in data) || (data.viewCount is number && data.viewCount >= 0)) &&
@@ -130,66 +178,163 @@ service cloud.firestore {
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
 
+    function isValidProtectedContent(data) {
+      return data.keys().hasAll(['id', 'contentId', 'isPremium', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'contentId', 'isPremium', 'mediaUrl', 'transcript', 'notes', 'reflectionQuestions', 'practicalExamples', 'quizQuestions', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.contentId) &&
+        data.id == data.contentId &&
+        data.isPremium is bool &&
+        data.updatedAt is string && data.updatedAt.size() <= 100 &&
+        (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 2000)) &&
+        (!('transcript' in data) || (data.transcript is string && data.transcript.size() <= 10000)) &&
+        (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+        (!('reflectionQuestions' in data) || (data.reflectionQuestions is list && data.reflectionQuestions.size() <= 50 && (data.reflectionQuestions.size() == 0 || data.reflectionQuestions[0] is string))) &&
+        (!('practicalExamples' in data) || (data.practicalExamples is list && data.practicalExamples.size() <= 50)) &&
+        (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50));
+    }
+
+    function isValidContentAccess(data) {
+      return data.keys().hasAll(['id', 'userId', 'contentId', 'status', 'source', 'grantedBy', 'grantedAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'userName', 'contentId', 'contentTitle', 'category',
+          'status', 'source', 'requestId', 'grantedBy', 'grantedByName', 'grantedAt',
+          'revokedBy', 'revokedByName', 'revokedAt', 'notes', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
+        isValidId(data.contentId) &&
+        data.id == (data.userId + '__' + data.contentId) &&
+        data.status in ['active', 'revoked'] &&
+        data.source in ['admin_grant', 'request_approval', 'payment'] &&
+        isValidId(data.grantedBy) &&
+        data.grantedAt is string && data.grantedAt.size() <= 100 &&
+        data.updatedAt is string && data.updatedAt.size() <= 100 &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 150)) &&
+        (!('userName' in data) || (data.userName is string && data.userName.size() <= 100)) &&
+        (!('contentTitle' in data) || (data.contentTitle is string && data.contentTitle.size() <= 200)) &&
+        (!('category' in data) || data.category in ['video_lesson', 'good_manners', 'learning_game', 'course_lesson']) &&
+        (!('requestId' in data) || (data.requestId is string && data.requestId.size() <= 128)) &&
+        (!('grantedByName' in data) || (data.grantedByName is string && data.grantedByName.size() <= 100)) &&
+        (!('revokedBy' in data) || (data.revokedBy is string && data.revokedBy.size() <= 128)) &&
+        (!('revokedByName' in data) || (data.revokedByName is string && data.revokedByName.size() <= 100)) &&
+        (!('revokedAt' in data) || (data.revokedAt is string && data.revokedAt.size() <= 100)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
     function isValidAccessRequest(data) {
       return data.keys().hasAll(['id', 'userId', 'userName', 'userEmail', 'contentId', 'status', 'createdAt']) &&
-        data.id is string && data.id.size() <= 128 &&
-        data.userId is string && data.userId.size() <= 128 &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userName', 'userEmail', 'contentId', 'contentTitle', 'category',
+          'message', 'status', 'createdAt', 'updatedAt', 'reviewedBy', 'reviewedAt', 'reviewNotes'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
         data.userName is string && data.userName.size() <= 100 &&
         data.userEmail is string && data.userEmail.size() <= 150 &&
-        data.contentId is string && data.contentId.size() <= 128 &&
+        isValidId(data.contentId) &&
         data.status in ['pending', 'approved', 'declined'] &&
+        data.createdAt is string && data.createdAt.size() <= 100 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
         (!('contentTitle' in data) || (data.contentTitle is string && data.contentTitle.size() <= 200)) &&
         (!('category' in data) || data.category in ['video_lesson', 'good_manners', 'learning_game']) &&
         (!('message' in data) || (data.message is string && data.message.size() <= 2000)) &&
         (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128)) &&
         (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 100)) &&
-        (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 1000)) &&
-        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 100));
+        (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 1000));
     }
 
     function isValidPaymentRecord(data) {
       return data.keys().hasAll(['id', 'userId', 'userName', 'userEmail', 'provider', 'providerRef', 'amount', 'status', 'createdAt']) &&
-        data.id is string && data.id.size() <= 128 &&
-        data.userId is string && data.userId.size() <= 128 &&
+        data.keys().hasOnly([
+          'id', 'userId', 'userName', 'userEmail', 'provider', 'providerRef',
+          'amount', 'currency', 'status', 'createdAt', 'updatedAt', 'verifiedBy', 'notes'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.userId) &&
         data.userName is string && data.userName.size() <= 100 &&
         data.userEmail is string && data.userEmail.size() <= 150 &&
         data.provider in ['bank_transfer', 'card', 'mobile_money'] &&
-        data.providerRef is string && data.providerRef.size() <= 200 &&
+        data.providerRef is string && data.providerRef.size() > 0 && data.providerRef.size() <= 200 &&
         data.amount is number && data.amount >= 0 &&
         data.status in ['verified', 'pending', 'failed'] &&
+        data.createdAt is string && data.createdAt.size() <= 100 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
+        (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 128)) &&
         (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
-        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
-        (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 100));
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
     }
 
-    // 1. Users Collection: Strict PII Isolation, no self-promoted roles
+    function isValidStaffInvitation(data) {
+      return data.keys().hasAll(['id', 'email', 'role', 'status', 'createdAt', 'expiresAt', 'invitedBy']) &&
+        data.keys().hasOnly(['id', 'email', 'role', 'status', 'createdAt', 'updatedAt', 'expiresAt', 'invitedBy']) &&
+        isValidId(data.id) &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
+        data.role in ['content_manager', 'customer_support', 'payment_manager'] &&
+        data.status in ['pending', 'accepted', 'revoked'] &&
+        data.createdAt is string && data.createdAt.size() <= 100 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
+        data.expiresAt is string && data.expiresAt.size() <= 100 &&
+        data.invitedBy is string && data.invitedBy.size() <= 128;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'actorName', 'actorRole', 'actionType', 'timestamp']) &&
+        data.keys().hasOnly(['id', 'actorId', 'actorName', 'actorRole', 'actionType', 'affectedRecord', 'details', 'timestamp']) &&
+        isValidId(data.id) &&
+        isValidId(data.actorId) &&
+        data.actorName is string && data.actorName.size() <= 100 &&
+        data.actorRole is string && data.actorRole.size() <= 50 &&
+        data.actionType is string && data.actionType.size() <= 100 &&
+        (!('affectedRecord' in data) || (data.affectedRecord is string && data.affectedRecord.size() <= 200)) &&
+        (!('details' in data) || (data.details is string && data.details.size() <= 2000)) &&
+        data.timestamp is string && data.timestamp.size() <= 100;
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll(['id', 'schoolName', 'supportEmail', 'defaultCurrency', 'allowPayLaterRequests', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'schoolName', 'supportEmail', 'defaultCurrency', 'allowPayLaterRequests', 'requireAuthForFreePreviews', 'announcementBanner', 'updatedAt', 'updatedBy']) &&
+        isValidId(data.id) &&
+        data.schoolName is string && data.schoolName.size() > 0 && data.schoolName.size() <= 150 &&
+        data.supportEmail is string && data.supportEmail.size() > 0 && data.supportEmail.size() <= 150 &&
+        data.defaultCurrency is string && data.defaultCurrency.size() > 0 && data.defaultCurrency.size() <= 10 &&
+        data.allowPayLaterRequests is bool &&
+        (!('requireAuthForFreePreviews' in data) || data.requireAuthForFreePreviews is bool) &&
+        (!('announcementBanner' in data) || (data.announcementBanner is string && data.announcementBanner.size() <= 500)) &&
+        data.updatedAt is string && data.updatedAt.size() <= 100 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    // 1. Users Collection: Strict PII Isolation, zero self-promotion
     match /users/{userId} {
-      allow get: if isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId) &&
         isSignedIn() &&
-        request.auth.uid == userId &&
         isValidUser(incoming()) &&
-        (isAdmin() || incoming().role == 'student');
+        incoming().id == userId && (
+          isOwner() ||
+          (request.auth.uid == userId && incoming().role == 'student' && incoming().status == 'active')
+        );
       allow update: if isValidId(userId) &&
         isSignedIn() &&
-        isValidUser(incoming()) && (
-          isAdmin() || (
+        isValidUser(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt && (
+          isOwner() || (
             request.auth.uid == userId &&
-            incoming().id == existing().id &&
             incoming().email == existing().email &&
             incoming().role == existing().role &&
             incoming().status == existing().status &&
-            incoming().createdAt == existing().createdAt &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'learningLevel', 'photoUrl', 'avatar'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'learningLevel', 'photoUrl', 'avatar', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isOwner();
     }
 
-    // 2. User Learning Progress: strictly owner or student owner
+    // 2. User Learning Progress: strictly student owner or admin
     match /progress/{userId} {
-      allow get: if isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow create: if isValidId(userId) &&
         isSignedIn() &&
@@ -198,66 +343,115 @@ service cloud.firestore {
         incoming().userId == request.auth.uid;
       allow update: if isValidId(userId) &&
         isSignedIn() &&
-        (request.auth.uid == userId || isAdmin()) &&
+        (request.auth.uid == userId || isOwner()) &&
         isValidProgress(incoming()) &&
         incoming().userId == existing().userId;
-      allow delete: if isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow delete: if isValidId(userId) && (request.auth.uid == userId || isOwner());
     }
 
-    // 3. School Course Lessons:
-    // Anyone can read course lesson catalog; write and delete restricted to authorized owner/admin
+    // 3. School Course Lessons
     match /courseLessons/{lessonId} {
       allow get, list: if true;
-      allow create: if isValidId(lessonId) && (isAdmin() || isOwner()) && isValidCourseLesson(incoming());
-      allow update: if isValidId(lessonId) && (isAdmin() || isOwner()) && isValidCourseLesson(incoming()) && incoming().id == existing().id;
-      allow delete: if isValidId(lessonId) && (isAdmin() || isOwner());
+      allow create: if isValidId(lessonId) && isContentAdmin() && isValidCourseLesson(incoming()) && incoming().id == lessonId;
+      allow update: if isValidId(lessonId) && isContentAdmin() && isValidCourseLesson(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(lessonId) && isContentAdmin();
     }
 
-    // 4. Content Items (Video Lessons, Good Manners, Games):
-    // Anyone can read catalog; write strictly restricted to admin
+    // 4. Public Content Catalog (metadata)
     match /content/{contentId} {
       allow get, list: if true;
-      allow create: if isValidId(contentId) && isAdmin() && isValidContentItem(incoming());
-      allow update: if isValidId(contentId) && isAdmin() && isValidContentItem(incoming()) && incoming().id == existing().id;
-      allow delete: if isValidId(contentId) && isAdmin();
+      allow create: if isValidId(contentId) && isContentAdmin() && isValidContentItem(incoming()) && incoming().id == contentId;
+      allow update: if isValidId(contentId) && isContentAdmin() && isValidContentItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(contentId) && isContentAdmin();
     }
 
-    // 5. Access Requests (Pay Later):
-    // Users can create requests for themselves and view their own; admins manage all
+    // 5. Protected Content Payload (media URLs, full notes, scenarios, quizzes for premium items)
+    match /protectedContent/{contentId} {
+      allow get: if isValidId(contentId) && (
+        isAdmin() ||
+        isFreeContent(contentId) ||
+        (hasActiveUserDoc() && hasActiveContentAccess(request.auth.uid, contentId))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(contentId) && isContentAdmin() && isValidProtectedContent(incoming()) && incoming().id == contentId;
+      allow update: if isValidId(contentId) && isContentAdmin() && isValidProtectedContent(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(contentId) && isContentAdmin();
+    }
+
+    // 6. Per-User Content Access Permissions (Authoritative database access grants)
+    match /contentAccess/{accessId} {
+      allow get: if isValidId(accessId) && isSignedIn() && (
+        isAdmin() ||
+        (resource == null && accessId.size() > request.auth.uid.size() + 2 && accessId[0:request.auth.uid.size() + 2] == (request.auth.uid + '__')) ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isValidId(accessId) && isSupportAdmin() && isValidContentAccess(incoming()) && incoming().id == accessId;
+      allow update: if isValidId(accessId) && isSupportAdmin() && isValidContentAccess(incoming()) && incoming().id == existing().id && incoming().userId == existing().userId && incoming().contentId == existing().contentId;
+      allow delete: if isValidId(accessId) && isOwner();
+    }
+
+    // 7. Access Requests (Pay Later):
+    // Users create pending requests for themselves and read their own; staff/admin manage queue
     match /accessRequests/{requestId} {
-      allow get: if isValidId(requestId) && (isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid));
+      allow get: if isValidId(requestId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow create: if isValidId(requestId) && isSignedIn() && incoming().userId == request.auth.uid && isValidAccessRequest(incoming());
-      allow update: if isValidId(requestId) && isAdmin() && isValidAccessRequest(incoming());
-      allow delete: if isValidId(requestId) && isAdmin();
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        isValidAccessRequest(incoming()) &&
+        incoming().id == requestId &&
+        (isSupportAdmin() || (incoming().userId == request.auth.uid && incoming().status == 'pending'));
+      allow update: if isValidId(requestId) &&
+        isSupportAdmin() &&
+        isValidAccessRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(requestId) && isOwner();
     }
 
-    // 6. Payments:
-    // Users can create payments for themselves and view their own; admins manage and verify
+    // 8. Payments:
     match /payments/{paymentId} {
-      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid));
+      allow get: if isValidId(paymentId) && isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
       allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow create: if isValidId(paymentId) && isSignedIn() && incoming().userId == request.auth.uid && isValidPaymentRecord(incoming());
-      allow update: if isValidId(paymentId) && isAdmin() && isValidPaymentRecord(incoming());
-      allow delete: if isValidId(paymentId) && isAdmin();
+      allow create: if isValidId(paymentId) &&
+        isSignedIn() &&
+        isValidPaymentRecord(incoming()) &&
+        incoming().id == paymentId &&
+        (isFinanceAdmin() || (incoming().userId == request.auth.uid && incoming().status == 'pending'));
+      allow update: if isValidId(paymentId) &&
+        isFinanceAdmin() &&
+        isValidPaymentRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(paymentId) && isOwner();
     }
 
-    // 7. Staff Invitations:
-    // Admin only
+    // 9. Staff Invitations (Owner only)
     match /staffInvitations/{invitationId} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if isValidId(invitationId) && isAdmin();
+      allow get, list: if isOwner();
+      allow create: if isValidId(invitationId) && isOwner() && isValidStaffInvitation(incoming()) && incoming().id == invitationId;
+      allow update: if isValidId(invitationId) && isOwner() && isValidStaffInvitation(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(invitationId) && isOwner();
     }
 
-    // 8. Activity Logs:
-    // Admin read & create, no updates or deletes
+    // 10. Activity Logs (Admin read & create, immutable)
     match /activityLogs/{logId} {
       allow get, list: if isAdmin();
-      allow create: if isValidId(logId) && isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidActivityLog(incoming()) && incoming().id == logId;
       allow update, delete: if false;
     }
 
-    // 9. Admin Registry:
+    // 11. Application Settings (Public read for school branding/toggles, Owner write)
+    match /appSettings/{settingId} {
+      allow get, list: if true;
+      allow create: if isValidId(settingId) && isOwner() && isValidAppSettings(incoming()) && incoming().id == settingId;
+      allow update: if isValidId(settingId) && isOwner() && isValidAppSettings(incoming()) && incoming().id == existing().id;
+      allow delete: if isValidId(settingId) && isOwner();
+    }
+
+    // 12. Admin Registry (Read-only for admins)
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && isAdmin();
       allow list: if isAdmin();
