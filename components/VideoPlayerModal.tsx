@@ -196,33 +196,33 @@ export default function VideoPlayerModal({
           exit={{ opacity: 0, y: 36 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-3xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+          className="relative w-full max-w-3xl bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden max-h-[92dvh] flex flex-col"
         >
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+            <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
           </div>
 
-          <div className="flex items-center justify-between px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] shrink-0">
+          <div className="flex items-center justify-between px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#6D28D9] truncate">
+              <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD] truncate">
                 {lesson.topic}
               </span>
-              <span className="text-xs text-[#6B607C]">·</span>
-              <span className="text-[11px] sm:text-xs font-semibold text-[#6B607C] shrink-0">
+              <span className="text-xs text-[#6B607C] dark:text-[#A79BBF]">·</span>
+              <span className="text-[11px] sm:text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF] shrink-0">
                 {lesson.level}
               </span>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={handleShare}
-                className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
                 title="Share lesson"
               >
                 <Share2 className="w-4 h-4" />
               </button>
               <button
                 onClick={onClose}
-                className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
                 title="Close"
               >
                 <X className="w-5 h-5" />
@@ -230,7 +230,7 @@ export default function VideoPlayerModal({
             </div>
           </div>
 
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 sm:space-y-5 bg-[#F6F4FB]">
+          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 sm:space-y-5 bg-[#F6F4FB] dark:bg-[#0D0B14]">
             {/* Player Stage Area */}
             <div className="relative rounded-2xl overflow-hidden bg-[#1E162B] w-full shadow-md border-2 border-[#2D1F44]">
               {verifyingAccess ? (
@@ -385,12 +385,12 @@ export default function VideoPlayerModal({
             </div>
 
             {/* Lesson Title & Tactile Action Header */}
-            <div className="bg-white p-4 rounded-2xl border-2 border-[#E4DFEF] space-y-3">
+            <div className="bg-white dark:bg-[#171324] p-4 rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] space-y-3">
               <div>
-                <h2 className="font-display text-base sm:text-xl font-extrabold text-[#1E162B] leading-snug">
+                <h2 className="font-display text-base sm:text-xl font-extrabold text-[#1E162B] dark:text-[#F4F1FA] leading-snug">
                   {lesson.title}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#6B607C] mt-1 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] mt-1 leading-relaxed">
                   {lesson.description}
                 </p>
               </div>
@@ -404,8 +404,8 @@ export default function VideoPlayerModal({
                     }}
                     className={`flex-1 sm:flex-none min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold border-2 border-b-4 flex items-center justify-center gap-1.5 active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer ${
                       bookmarked
-                        ? 'bg-[#EDE9FE] text-[#6D28D9] border-[#C4B5FD]'
-                        : 'bg-white text-[#6B607C] border-[#E4DFEF] hover:border-[#6D28D9]'
+                        ? 'bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] border-[#C4B5FD] dark:border-[#6D28D9]'
+                        : 'bg-white dark:bg-[#1F1A30] text-[#6B607C] dark:text-[#A79BBF] border-[#E4DFEF] dark:border-[#3D325B] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6]'
                     }`}
                   >
                     <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} />
@@ -432,14 +432,14 @@ export default function VideoPlayerModal({
             </div>
 
             {/* Segmented Tab Switcher */}
-            <div className="bg-white rounded-2xl border-2 border-[#E4DFEF] overflow-hidden">
-              <div className="p-1.5 bg-[#FAF9FD] border-b border-[#E4DFEF] flex gap-1 overflow-x-auto no-scrollbar">
+            <div className="bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
+              <div className="p-1.5 bg-[#FAF9FD] dark:bg-[#120F1D] border-b border-[#E4DFEF] dark:border-[#2E2646] flex gap-1 overflow-x-auto no-scrollbar">
                 <button
                   onClick={() => setActiveTab('objectives')}
                   className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
                     activeTab === 'objectives'
-                      ? 'bg-white text-[#6D28D9] shadow-xs border border-[#E4DFEF]'
-                      : 'text-[#6B607C] hover:text-[#1E162B]'
+                      ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
+                      : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                   }`}
                 >
                   <ListChecks className="w-3.5 h-3.5" />
@@ -450,8 +450,8 @@ export default function VideoPlayerModal({
                     onClick={() => setActiveTab('notes')}
                     className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
                       activeTab === 'notes'
-                        ? 'bg-white text-[#6D28D9] shadow-xs border border-[#E4DFEF]'
-                        : 'text-[#6B607C] hover:text-[#1E162B]'
+                        ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
+                        : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
@@ -463,8 +463,8 @@ export default function VideoPlayerModal({
                     onClick={() => setActiveTab('quiz')}
                     className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
                       activeTab === 'quiz'
-                        ? 'bg-white text-[#6D28D9] shadow-xs border border-[#E4DFEF]'
-                        : 'text-[#6B607C] hover:text-[#1E162B]'
+                        ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
+                        : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
@@ -476,7 +476,7 @@ export default function VideoPlayerModal({
               <div className="p-4">
                 {activeTab === 'objectives' && (
                   <div className="space-y-2.5">
-                    <p className="text-xs font-semibold text-[#6B607C]">
+                    <p className="text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                       By the end of this lesson, you will be able to:
                     </p>
                     <ul className="space-y-2">
@@ -485,7 +485,7 @@ export default function VideoPlayerModal({
                         'Speak with clear vowel and consonant articulation',
                         'Apply this structure in your everyday conversation',
                       ]).map((obj, i) => (
-                        <li key={i} className="text-xs font-medium text-[#1E162B] flex items-start gap-2.5">
+                        <li key={i} className="text-xs font-medium text-[#1E162B] dark:text-[#F4F1FA] flex items-start gap-2.5">
                           <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                           <span>{obj}</span>
                         </li>
@@ -496,14 +496,14 @@ export default function VideoPlayerModal({
 
                 {activeTab === 'notes' && isUnlocked && (
                   <div className="space-y-2">
-                    <span className="text-[11px] font-extrabold text-[#6D28D9] uppercase tracking-wider block">
+                    <span className="text-[11px] font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider block">
                       Study Summary & Practice Advice
                     </span>
                     {(effectiveNotes || [
                       'Speak words out loud to develop tongue and lip muscle memory.',
                       'Write down three sample sentences using the words introduced in the lesson.',
                     ]).map((note, idx) => (
-                      <p key={idx} className="text-xs text-[#1E162B] font-medium leading-relaxed">
+                      <p key={idx} className="text-xs text-[#1E162B] dark:text-[#F4F1FA] font-medium leading-relaxed">
                         • {note}
                       </p>
                     ))}
@@ -512,20 +512,20 @@ export default function VideoPlayerModal({
 
                 {activeTab === 'quiz' && isUnlocked && effectiveQuiz && effectiveQuiz.length > 0 && (
                   <div className="space-y-3">
-                    <div className="font-display text-xs font-extrabold text-[#1E162B]">
+                    <div className="font-display text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA]">
                       {effectiveQuiz[0].question}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {effectiveQuiz[0].options.map((opt, idx) => {
                         const isSelected = quizSelection === idx;
                         const isCorrect = idx === effectiveQuiz[0].correctIndex;
-                        let btnStyle = 'bg-white border-[#E4DFEF] text-[#1E162B] hover:border-[#6D28D9]';
+                        let btnStyle = 'bg-white dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6]';
 
                         if (quizAnswered) {
-                          if (isCorrect) btnStyle = 'bg-[#ECFDF5] border-[#10B981] text-emerald-900 font-bold';
-                          else if (isSelected) btnStyle = 'bg-[#FFE4E6] border-[#E11D48] text-rose-900';
+                          if (isCorrect) btnStyle = 'bg-[#ECFDF5] dark:bg-[#064E3B]/55 border-[#10B981] text-emerald-900 dark:text-emerald-200 font-bold';
+                          else if (isSelected) btnStyle = 'bg-[#FFE4E6] dark:bg-[#881337]/50 border-[#E11D48] text-rose-900 dark:text-rose-200';
                         } else if (isSelected) {
-                          btnStyle = 'border-[#6D28D9] bg-[#EDE9FE] text-[#6D28D9]';
+                          btnStyle = 'border-[#6D28D9] bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD]';
                         }
 
                         return (
@@ -547,8 +547,8 @@ export default function VideoPlayerModal({
                       })}
                     </div>
                     {quizAnswered && (
-                      <div className="p-3 bg-[#F6F4FB] rounded-xl text-xs text-[#6B607C] border border-[#E4DFEF]">
-                        <strong className="text-[#1E162B]">Explanation:</strong> {effectiveQuiz[0].explanation}
+                      <div className="p-3 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-xl text-xs text-[#6B607C] dark:text-[#A79BBF] border border-[#E4DFEF] dark:border-[#2E2646]">
+                        <strong className="text-[#1E162B] dark:text-[#F4F1FA]">Explanation:</strong> {effectiveQuiz[0].explanation}
                       </div>
                     )}
                   </div>
@@ -557,12 +557,12 @@ export default function VideoPlayerModal({
             </div>
 
             {nextLesson && (
-              <div className="p-3.5 bg-white rounded-2xl border-2 border-[#E4DFEF] flex items-center justify-between gap-3">
+              <div className="p-3.5 bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-[10px] font-extrabold text-[#6B607C] uppercase tracking-wider">
+                  <span className="text-[10px] font-extrabold text-[#6B607C] dark:text-[#A79BBF] uppercase tracking-wider">
                     Up Next
                   </span>
-                  <div className="font-display text-xs font-extrabold text-[#1E162B] truncate">
+                  <div className="font-display text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] truncate">
                     {nextLesson.title}
                   </div>
                 </div>

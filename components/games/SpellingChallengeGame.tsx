@@ -175,25 +175,25 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
   );
 
   return (
-    <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-6 space-y-5">
+    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-6 space-y-5">
       {/* Header & Progress */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#059669]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#059669] dark:text-[#6EE7B7]">
               Word {wordIndex + 1} of {SPELLING_WORDS.length}
             </div>
-            <h2 className="font-display font-extrabold text-lg text-[#1E162B]">Spelling Bee</h2>
+            <h2 className="font-display font-extrabold text-lg text-[#1E162B] dark:text-[#F4F1FA]">Spelling Bee</h2>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFFBEB] text-amber-800 tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFFBEB] dark:bg-[#78350F]/35 text-amber-800 dark:text-[#FCD34D] border border-transparent dark:border-[#B45309]/40 tabular-nums">
               <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
               <span>{score} XP</span>
             </span>
             <button
               onClick={restart}
-              className="w-9 h-9 flex items-center justify-center text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#F6F4FB] rounded-xl transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#F6F4FB] dark:hover:bg-[#221C36] rounded-xl transition-colors cursor-pointer"
               title="Restart"
             >
               <RotateCcw className="w-4 h-4" />
@@ -201,7 +201,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
           </div>
         </div>
 
-        <div className="w-full h-2.5 bg-[#F0EDF8] rounded-full overflow-hidden">
+        <div className="w-full h-2.5 bg-[#F0EDF8] dark:bg-[#221C36] rounded-full overflow-hidden">
           <div
             className="h-full bg-[#10B981] rounded-full transition-all duration-300"
             style={{ width: `${progressPercent}%` }}
@@ -212,24 +212,24 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
       {!isGameOver ? (
         <div className="space-y-5">
           {/* Clue Box */}
-          <div className="p-4 bg-[#F6F4FB] rounded-2xl space-y-2">
+          <div className="p-4 bg-[#F6F4FB] dark:bg-[#221C36] rounded-2xl border border-transparent dark:border-[#2E2646] space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#6D28D9] uppercase tracking-wider">
+              <span className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider">
                 {currentWord.category}
               </span>
               <button
                 onClick={speakClue}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
                 <span>Listen</span>
               </button>
             </div>
-            <p className="text-xs sm:text-sm font-semibold text-[#1E162B] leading-relaxed">
+            <p className="text-xs sm:text-sm font-semibold text-[#1E162B] dark:text-[#F4F1FA] leading-relaxed">
               &ldquo;{currentWord.clue}&rdquo;
             </p>
             {showHint && (
-              <div className="pt-2 border-t border-[#E4DFEF] text-xs text-[#6B607C] font-mono">
+              <div className="pt-2 border-t border-[#E4DFEF] dark:border-[#2E2646] text-xs text-[#6B607C] dark:text-[#A79BBF] font-mono">
                 {currentWord.phonetic} · Starts with &ldquo;{currentWord.word[0]}&rdquo;
               </div>
             )}
@@ -239,13 +239,17 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
           <div className="flex justify-center items-center gap-1.5 sm:gap-2 flex-wrap">
             {Array.from({ length: currentWord.word.length }).map((_, idx) => {
               const filled = selectedLetters[idx];
-              let slotClass = 'border-[#E4DFEF] bg-white text-[#1E162B]';
+              let slotClass =
+                'border-[#E4DFEF] dark:border-[#2E2646] bg-white dark:bg-[#1F1A30] text-[#1E162B] dark:text-[#F4F1FA]';
               if (feedback === 'correct') {
-                slotClass = 'border-[#10B981] bg-[#ECFDF5] text-[#047857]';
+                slotClass =
+                  'border-[#10B981] bg-[#ECFDF5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]';
               } else if (feedback === 'wrong') {
-                slotClass = 'border-rose-400 bg-rose-50 text-rose-900 animate-shake';
+                slotClass =
+                  'border-rose-400 dark:border-[#E11D48] bg-rose-50 dark:bg-[#881337]/45 text-rose-900 dark:text-[#FDA4AF] animate-shake';
               } else if (filled) {
-                slotClass = 'border-[#6D28D9] bg-[#EDE9FE] text-[#4C1D95]';
+                slotClass =
+                  'border-[#6D28D9] dark:border-[#8B5CF6] bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#4C1D95] dark:text-[#EDE9FE]';
               }
 
               return (
@@ -270,8 +274,8 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
                 disabled={item.used || feedback === 'correct'}
                 className={`w-10 h-11 sm:w-12 sm:h-12 rounded-2xl font-display font-extrabold text-base border-2 border-b-4 transition-all cursor-pointer ${
                   item.used
-                    ? 'opacity-20 border-[#E4DFEF] bg-[#F6F4FB] cursor-not-allowed text-[#6B607C]'
-                    : 'bg-white border-[#E4DFEF] border-b-[#D8D0E8] hover:border-[#6D28D9] text-[#1E162B] active:border-b-2 active:translate-y-[2px]'
+                    ? 'opacity-20 border-[#E4DFEF] dark:border-[#2E2646] bg-[#F6F4FB] dark:bg-[#120F1D] cursor-not-allowed text-[#6B607C] dark:text-[#A79BBF]'
+                    : 'bg-white dark:bg-[#221C36] border-[#E4DFEF] dark:border-[#3D325B] border-b-[#D8D0E8] dark:border-b-[#120F1D] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] active:border-b-2 active:translate-y-[2px]'
                 }`}
               >
                 {item.char}
@@ -281,7 +285,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
             <button
               onClick={handleBackspace}
               disabled={selectedLetters.length === 0 || feedback === 'correct'}
-              className="px-3 h-11 sm:h-12 rounded-2xl border-2 border-[#E4DFEF] border-b-4 bg-white hover:bg-[#F6F4FB] disabled:opacity-35 text-[#6B607C] text-xs font-bold flex items-center gap-1 active:border-b-2 active:translate-y-[2px] cursor-pointer"
+              className="px-3 h-11 sm:h-12 rounded-2xl border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 bg-white dark:bg-[#221C36] hover:bg-[#F6F4FB] dark:hover:bg-[#2E2546] disabled:opacity-35 text-[#6B607C] dark:text-[#A79BBF] text-xs font-bold flex items-center gap-1 active:border-b-2 active:translate-y-[2px] cursor-pointer"
             >
               <Delete className="w-4 h-4" />
               <span>Undo</span>
@@ -289,10 +293,10 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
           </div>
 
           {/* Clue Toggle & Continue CTA */}
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#F0EDF8]">
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#F0EDF8] dark:border-[#26203B]">
             <button
               onClick={() => setShowHint(!showHint)}
-              className="text-xs font-bold text-[#6B607C] hover:text-[#6D28D9] inline-flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] inline-flex items-center gap-1 cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
               <span>{showHint ? 'Hide Hint' : 'Hint'}</span>
@@ -317,10 +321,10 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
         >
           <AppMascot mood="cheering" size="lg" className="mx-auto" />
           <div>
-            <h3 className="font-display font-extrabold text-xl text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
               Spelling Master!
             </h3>
-            <p className="text-xs sm:text-sm text-[#6B607C] mt-1 tabular-nums">
+            <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] mt-1 tabular-nums">
               You spelled every word cleanly and scored {score} XP!
             </p>
           </div>
@@ -336,7 +340,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
             {onExit && (
               <button
                 onClick={onExit}
-                className="px-5 py-2.5 bg-white border-2 border-[#E4DFEF] border-b-4 text-[#1E162B] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
+                className="px-5 py-2.5 bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 Done
               </button>

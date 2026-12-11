@@ -8,6 +8,7 @@ export type Role =
 
 export type ContentCategory = 'video_lesson' | 'good_manners' | 'learning_game';
 export type LearningLevel = 'Beginner' | 'Intermediate' | 'Advanced';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface User {
   id: string;
@@ -20,6 +21,7 @@ export interface User {
   avatar?: string;
   photoUrl?: string;
   learningLevel?: LearningLevel;
+  themePreference?: ThemePreference;
 }
 
 export interface ContentItem {

@@ -65,7 +65,7 @@ export default function WeeklyCurriculumView({
   }, [weeks, weekDataMap]);
 
   return (
-    <div className="space-y-5 text-[#1E162B]">
+    <div className="space-y-5 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Top Unit Header */}
       <div className="space-y-2.5">
         <button
@@ -73,13 +73,13 @@ export default function WeeklyCurriculumView({
             soundFx.playClick();
             onBackToTerms();
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] hover:text-[#5B21B6] py-1.5 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:text-[#5B21B6] dark:hover:text-[#DDD6FE] py-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{selectedClass.name} Terms</span>
         </button>
 
-        <div className="bg-[#6D28D9] text-white rounded-3xl p-4 sm:p-5 border-b-4 border-[#4C1D95] flex items-center justify-between gap-3">
+        <div className="bg-[#6D28D9] dark:bg-[#5B21B6] text-white rounded-3xl p-4 sm:p-5 border-b-4 border-[#4C1D95] dark:border-[#3B0764] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-purple-200">
               {selectedClass.name} · {selectedTerm.name}
@@ -118,20 +118,20 @@ export default function WeeklyCurriculumView({
                       soundFx.playClick();
                       onSelectWeek(week.weekNumber);
                     }}
-                    className="w-full bg-[#FFFBEB] hover:bg-[#FEF3C7]/70 rounded-3xl border-2 border-[#FCD34D] border-b-4 p-4 flex items-center justify-between gap-3 text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer"
+                    className="w-full bg-[#FFFBEB] dark:bg-[#78350F]/35 hover:bg-[#FEF3C7]/70 dark:hover:bg-[#78350F]/50 rounded-3xl border-2 border-[#FCD34D] dark:border-[#B45309] border-b-4 p-4 flex items-center justify-between gap-3 text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-13 h-13 rounded-2xl bg-[#F59E0B] text-white border-b-4 border-[#D97706] flex items-center justify-center shrink-0">
                         <Sun className="w-6 h-6" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-700">
+                        <div className="text-[10.5px] font-bold uppercase tracking-wider text-amber-700 dark:text-[#FCD34D]">
                           Week 07 · Rest Stop
                         </div>
-                        <h3 className="font-display font-bold text-sm sm:text-base text-[#1E162B]">
+                        <h3 className="font-display font-bold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA]">
                           Mid-Term Break & Games
                         </h3>
-                        <p className="text-xs text-[#6B607C] line-clamp-1">
+                        <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] line-clamp-1">
                           No mandatory lessons — optional revision playroom
                         </p>
                       </div>
@@ -145,13 +145,13 @@ export default function WeeklyCurriculumView({
             }
 
             // Standard Path Week Node
-            let nodeBg = 'bg-white border-[#D8D0E8] border-b-[#C4B5FD] text-[#6D28D9]';
+            let nodeBg = 'bg-white dark:bg-[#171324] border-[#D8D0E8] dark:border-[#3D325B] border-b-[#C4B5FD] dark:border-b-[#5B21B6] text-[#6D28D9] dark:text-[#C4B5FD]';
             if (isAllComp) {
               nodeBg = 'bg-[#10B981] border-[#059669] border-b-[#047857] text-white';
             } else if (isCurrent) {
               nodeBg = 'bg-[#6D28D9] border-[#5B21B6] border-b-[#4C1D95] text-white';
             } else if (lessonCount === 0) {
-              nodeBg = 'bg-[#F0EDF8] border-[#E4DFEF] border-b-[#D8D0E8] text-[#6B607C]';
+              nodeBg = 'bg-[#F0EDF8] dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#2E2646] border-b-[#D8D0E8] dark:border-b-[#3D325B] text-[#6B607C] dark:text-[#A79BBF]';
             }
 
             return (
@@ -165,7 +165,7 @@ export default function WeeklyCurriculumView({
                     <motion.div
                       animate={{ y: [0, -4, 0] }}
                       transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                      className="absolute -top-6 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-[#1E162B] text-white text-[10px] font-extrabold uppercase tracking-wider rounded-lg shadow-sm whitespace-nowrap z-10"
+                      className="absolute -top-6 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-[#1E162B] dark:bg-[#F4F1FA] text-white dark:text-[#1E162B] text-[10px] font-extrabold uppercase tracking-wider rounded-lg shadow-sm whitespace-nowrap z-10"
                     >
                       Start
                     </motion.div>
@@ -199,14 +199,14 @@ export default function WeeklyCurriculumView({
                     soundFx.playClick();
                     onSelectWeek(week.weekNumber);
                   }}
-                  className="flex-1 min-w-0 text-left py-2 px-3 rounded-2xl hover:bg-white transition-colors cursor-pointer"
+                  className="flex-1 min-w-0 text-left py-2 px-3 rounded-2xl hover:bg-white dark:hover:bg-[#171324] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2 text-[11px] font-bold">
-                    <span className={isAllComp ? 'text-[#059669]' : 'text-[#6D28D9]'}>
+                    <span className={isAllComp ? 'text-[#059669] dark:text-[#34D399]' : 'text-[#6D28D9] dark:text-[#C4B5FD]'}>
                       Week {formattedWeek}
                     </span>
-                    <span className="text-[#D8D0E8]">·</span>
-                    <span className="text-[#6B607C] tabular-nums">
+                    <span className="text-[#D8D0E8] dark:text-[#3D325B]">·</span>
+                    <span className="text-[#6B607C] dark:text-[#A79BBF] tabular-nums">
                       {lessonCount > 0
                         ? isAllComp
                           ? 'Mastered'
@@ -216,10 +216,10 @@ export default function WeeklyCurriculumView({
                         : 'Scheduled'}
                     </span>
                   </div>
-                  <div className="font-display font-bold text-sm sm:text-base text-[#1E162B] truncate">
+                  <div className="font-display font-bold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA] truncate">
                     {week.title}
                   </div>
-                  <div className="text-xs text-[#6B607C] line-clamp-1">{week.summary}</div>
+                  <div className="text-xs text-[#6B607C] dark:text-[#A79BBF] line-clamp-1">{week.summary}</div>
                 </button>
               </div>
             );

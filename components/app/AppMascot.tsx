@@ -55,8 +55,8 @@ export function AppMascot({
         className="w-full h-full drop-shadow-xs"
       >
         {/* Soft background medallion */}
-        <circle cx="50" cy="52" r="44" fill="#EDE9FE" />
-        <circle cx="50" cy="52" r="39" fill="#DDD6FE" opacity="0.45" />
+        <circle cx="50" cy="52" r="44" className="fill-[#EDE9FE] dark:fill-[#261F3B]" />
+        <circle cx="50" cy="52" r="39" className="fill-[#DDD6FE] dark:fill-[#31284D] opacity-45" />
 
         {/* Crest feathers */}
         <path
@@ -189,7 +189,7 @@ export function CircularProgressRing({
   percent,
   size = 56,
   strokeWidth = 6,
-  trackColor = '#EDE9FE',
+  trackColor,
   progressColor = '#10B981',
   children,
 }: CircularProgressRingProps) {
@@ -209,6 +209,7 @@ export function CircularProgressRing({
           cy={size / 2}
           r={radius}
           stroke={trackColor}
+          className={!trackColor ? 'stroke-[#EDE9FE] dark:stroke-[#2E2646]' : undefined}
           strokeWidth={strokeWidth}
           fill="transparent"
         />

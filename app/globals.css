@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
@@ -16,8 +17,16 @@ html,
 body {
   background-color: #F6F4FB;
   color: #1E162B;
+  color-scheme: light;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
+}
+
+html.dark,
+html.dark body {
+  background-color: #0D0B14;
+  color: #F4F1FA;
+  color-scheme: dark;
 }
 
 .no-scrollbar::-webkit-scrollbar {

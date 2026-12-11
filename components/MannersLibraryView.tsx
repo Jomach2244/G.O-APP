@@ -57,19 +57,19 @@ export default function MannersLibraryView({
   };
 
   return (
-    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 text-[#1E162B]">
+    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B]">
+          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B] dark:text-[#F4F1FA]">
             Good Manners
           </h2>
-          <p className="text-xs text-[#6B607C] tabular-nums">
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] tabular-nums">
             {filteredManners.length} character & etiquette guides
           </p>
         </div>
 
-        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E4DFEF]">
+        <div className="flex items-center gap-1 bg-white dark:bg-[#171324] p-1 rounded-xl border border-[#E4DFEF] dark:border-[#2E2646]">
           {(['All', 'Free', 'Premium'] as const).map((acc) => (
             <button
               key={acc}
@@ -80,7 +80,7 @@ export default function MannersLibraryView({
               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                 accessFilter === acc
                   ? 'bg-[#E11D48] text-white'
-                  : 'text-[#6B607C] hover:text-[#1E162B]'
+                  : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
               }`}
             >
               {acc}
@@ -100,8 +100,8 @@ export default function MannersLibraryView({
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
               topicFilter === t
-                ? 'bg-[#FFE4E6] text-[#BE123C]'
-                : 'bg-white border border-[#E4DFEF] text-[#6B607C] hover:text-[#1E162B]'
+                ? 'bg-[#FFE4E6] dark:bg-[#881337]/50 text-[#BE123C] dark:text-[#FDA4AF]'
+                : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
             }`}
           >
             {t}
@@ -111,7 +111,7 @@ export default function MannersLibraryView({
         {(topicFilter !== 'All' || accessFilter !== 'All' || searchQuery) && (
           <button
             onClick={resetFilters}
-            className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
@@ -123,7 +123,7 @@ export default function MannersLibraryView({
       {filteredManners.length > 0 ? (
         <>
           {/* Mobile Grouped Sheet */}
-          <div className="sm:hidden bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden">
+          <div className="sm:hidden bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden">
             {filteredManners.map((item) => {
               const isDone = progress.completedLessonIds.includes(item.id);
               const canAccess = hasContentAccess(item.id, item.isPremium);
@@ -135,9 +135,9 @@ export default function MannersLibraryView({
                     if (!canAccess) onRequestAccess(item);
                     else onOpenManners(item);
                   }}
-                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FFF1F2]/40 transition-colors cursor-pointer"
+                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FFF1F2]/40 dark:hover:bg-[#1F1A30] transition-colors cursor-pointer"
                 >
-                  <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#FFE4E6] shrink-0">
+                  <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#FFE4E6] dark:bg-[#881337]/40 shrink-0">
                     <Image
                       src="/images/category_good_manners.jpg"
                       alt={item.title}
@@ -145,25 +145,31 @@ export default function MannersLibraryView({
                       referrerPolicy="no-referrer"
                       className="object-cover"
                     />
-                    <div className="absolute inset-0 bg-black/15 flex items-center justify-center">
-                      <div className="w-7 h-7 rounded-full bg-white/95 flex items-center justify-center shadow-xs">
+                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-full bg-white/95 dark:bg-[#171324]/95 flex items-center justify-center shadow-xs">
                         {!canAccess ? (
-                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         ) : (
-                          <Heart className="w-3.5 h-3.5 text-[#E11D48] fill-[#E11D48]/20" />
+                          <Heart className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FDA4AF] fill-[#E11D48]/20" />
                         )}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="text-[11px] font-medium text-[#6B607C] truncate">
+                    <div className="text-[11px] font-medium text-[#6B607C] dark:text-[#A79BBF] truncate">
                       {item.topic} · {item.durationMinutes}m ·{' '}
-                      <span className={item.isPremium ? 'text-amber-600 font-bold' : 'text-[#059669] font-bold'}>
+                      <span
+                        className={
+                          item.isPremium
+                            ? 'text-amber-600 dark:text-amber-400 font-bold'
+                            : 'text-[#059669] dark:text-[#34D399] font-bold'
+                        }
+                      >
                         {item.isPremium ? (isAdmin ? 'PRO · Unlocked' : 'PRO') : 'Free'}
                       </span>
                     </div>
-                    <h3 className="font-display font-bold text-sm text-[#1E162B] truncate mt-0.5">
+                    <h3 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate mt-0.5">
                       {item.title}
                     </h3>
                   </div>
@@ -171,7 +177,7 @@ export default function MannersLibraryView({
                   {isDone ? (
                     <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-[#6B607C] shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] shrink-0" />
                   )}
                 </button>
               );
@@ -191,10 +197,10 @@ export default function MannersLibraryView({
                     if (!canAccess) onRequestAccess(item);
                     else onOpenManners(item);
                   }}
-                  className="group bg-white rounded-3xl border-2 border-[#E4DFEF] hover:border-[#FDA4AF] border-b-4 overflow-hidden text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer flex flex-col justify-between"
+                  className="group bg-white dark:bg-[#171324] rounded-3xl border-2 border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#FDA4AF] dark:hover:border-[#FB7185] border-b-4 overflow-hidden text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer flex flex-col justify-between"
                 >
                   <div>
-                    <div className="relative aspect-video w-full bg-[#FFE4E6] overflow-hidden">
+                    <div className="relative aspect-video w-full bg-[#FFE4E6] dark:bg-[#881337]/40 overflow-hidden">
                       <Image
                         src="/images/category_good_manners.jpg"
                         alt={item.title}
@@ -202,12 +208,12 @@ export default function MannersLibraryView({
                         referrerPolicy="no-referrer"
                         className="object-cover group-hover:scale-103 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-black/15 flex items-center justify-center">
-                        <div className="w-11 h-11 rounded-full bg-white/95 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                      <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-full bg-white/95 dark:bg-[#171324]/95 flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
                           {!canAccess ? (
-                            <Lock className="w-4.5 h-4.5 text-amber-600" />
+                            <Lock className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400" />
                           ) : (
-                            <Heart className="w-5 h-5 text-[#E11D48] fill-[#E11D48]/20" />
+                            <Heart className="w-5 h-5 text-[#E11D48] dark:text-[#FDA4AF] fill-[#E11D48]/20" />
                           )}
                         </div>
                       </div>
@@ -220,23 +226,23 @@ export default function MannersLibraryView({
                     </div>
 
                     <div className="p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-[#6B607C] truncate">
+                      <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] truncate">
                         {item.topic} · {item.durationMinutes}m
                       </div>
-                      <h3 className="font-display font-bold text-base text-[#1E162B] group-hover:text-[#E11D48] line-clamp-1">
+                      <h3 className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA] group-hover:text-[#E11D48] dark:group-hover:text-[#FDA4AF] line-clamp-1">
                         {item.title}
                       </h3>
-                      <p className="text-xs text-[#6B607C] line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     </div>
                   </div>
 
                   <div className="px-4 pb-4 flex items-center justify-between text-xs font-bold">
-                    <span className={item.isPremium ? 'text-amber-600' : 'text-[#059669]'}>
+                    <span className={item.isPremium ? 'text-amber-600 dark:text-amber-400' : 'text-[#059669] dark:text-[#34D399]'}>
                       {item.isPremium ? (isAdmin ? 'Premium (Unlocked)' : 'Premium') : 'Free Preview'}
                     </span>
-                    <span className="text-[#E11D48] inline-flex items-center gap-1">
+                    <span className="text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1">
                       <span>{!canAccess ? 'Request Access' : 'Explore'}</span>
                       <ChevronRight className="w-4 h-4" />
                     </span>
@@ -247,10 +253,10 @@ export default function MannersLibraryView({
           </div>
         </>
       ) : (
-        <div className="p-8 bg-white rounded-3xl border border-[#E4DFEF] text-center space-y-3">
+        <div className="p-8 bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] text-center space-y-3">
           <AppMascot mood="thinking" size="md" className="mx-auto" />
-          <h3 className="font-display font-bold text-base text-[#1E162B]">No matching guides</h3>
-          <p className="text-xs text-[#6B607C] max-w-xs mx-auto">
+          <h3 className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA]">No matching guides</h3>
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] max-w-xs mx-auto">
             Try resetting your filters to explore all character and etiquette topics.
           </p>
           <button

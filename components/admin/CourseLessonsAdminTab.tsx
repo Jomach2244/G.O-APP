@@ -376,18 +376,18 @@ export default function CourseLessonsAdminTab({
   );
 
   return (
-    <div className="space-y-5 text-[#1E162B]">
+    <div className="space-y-5 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* App-Style Header Surface */}
-      <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-6 space-y-4">
+      <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
               16 Classes · 3 Terms · 10 Weeks
             </div>
-            <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E162B] mt-0.5">
+            <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E162B] dark:text-[#F4F1FA] mt-0.5">
               Curriculum Lesson Manager
             </h2>
-            <p className="text-xs text-[#6B607C] mt-0.5 max-w-xl leading-relaxed">
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] mt-0.5 max-w-xl leading-relaxed">
               Add YouTube videos, MP4 streams, learning objectives, and weekly drills across Reception 1 to Year 12.
             </p>
           </div>
@@ -402,28 +402,28 @@ export default function CourseLessonsAdminTab({
         </div>
 
         {/* Clean 4-column Summary Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#F0EDF8]">
-          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
-            <div className="text-[11px] font-semibold text-[#6B607C]">School Classes</div>
-            <div className="font-display font-extrabold text-lg text-[#1E162B] font-mono tabular-nums mt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#F0EDF8] dark:border-[#26203B]">
+          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
+            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">School Classes</div>
+            <div className="font-display font-extrabold text-lg text-[#1E162B] dark:text-[#F4F1FA] font-mono tabular-nums mt-0.5">
               16
             </div>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
-            <div className="text-[11px] font-semibold text-[#6B607C]">Total Lessons</div>
-            <div className="font-display font-extrabold text-lg text-[#6D28D9] font-mono tabular-nums mt-0.5">
+          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
+            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">Total Lessons</div>
+            <div className="font-display font-extrabold text-lg text-[#6D28D9] dark:text-[#C4B5FD] font-mono tabular-nums mt-0.5">
               {lessons.length}
             </div>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
-            <div className="text-[11px] font-semibold text-[#6B607C]">YouTube Embeds</div>
-            <div className="font-display font-extrabold text-lg text-[#E11D48] font-mono tabular-nums mt-0.5">
+          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
+            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">YouTube Embeds</div>
+            <div className="font-display font-extrabold text-lg text-[#E11D48] dark:text-[#FDA4AF] font-mono tabular-nums mt-0.5">
               {youtubeCount}
             </div>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F6F4FB]">
-            <div className="text-[11px] font-semibold text-[#6B607C]">Weekly Slot</div>
-            <div className="font-display font-extrabold text-lg text-[#059669] font-mono tabular-nums mt-0.5">
+          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
+            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">Weekly Slot</div>
+            <div className="font-display font-extrabold text-lg text-[#059669] dark:text-[#6EE7B7] font-mono tabular-nums mt-0.5">
               W1–W10
             </div>
           </div>
@@ -431,12 +431,12 @@ export default function CourseLessonsAdminTab({
       </div>
 
       {/* Filters & Search */}
-      <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3.5 flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between text-xs">
+      <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3.5 flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All 16 Classes</option>
             {SCHOOL_CLASSES.map((cls) => (
@@ -449,7 +449,7 @@ export default function CourseLessonsAdminTab({
           <select
             value={selectedTerm}
             onChange={(e) => setSelectedTerm(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All Terms</option>
             {COURSE_TERMS.map((t) => (
@@ -462,7 +462,7 @@ export default function CourseLessonsAdminTab({
           <select
             value={selectedWeek}
             onChange={(e) => setSelectedWeek(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold text-[#1E162B] focus:outline-none focus:border-[#6D28D9]"
+            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All Weeks</option>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
@@ -474,24 +474,24 @@ export default function CourseLessonsAdminTab({
         </div>
 
         <div className="relative lg:w-64">
-          <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search lesson or topic..."
-            className="w-full pl-8 pr-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl text-xs focus:outline-none focus:border-[#6D28D9]"
+            className="w-full pl-8 pr-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           />
         </div>
       </div>
 
       {/* Lessons List */}
-      <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#F0EDF8] flex items-center justify-between text-xs">
-          <span className="font-bold text-[#1E162B] font-mono tabular-nums">
+      <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#F0EDF8] dark:border-[#26203B] flex items-center justify-between text-xs">
+          <span className="font-bold text-[#1E162B] dark:text-[#F4F1FA] font-mono tabular-nums">
             {filteredLessons.length} / {lessons.length} Lessons
           </span>
-          <span className="text-[#6B607C] truncate">
+          <span className="text-[#6B607C] dark:text-[#A79BBF] truncate">
             {selectedClass !== 'all' ? `${SCHOOL_CLASSES.find((c) => c.id === selectedClass)?.name}` : 'All Classes'}
             {selectedTerm !== 'all' ? ` · ${COURSE_TERMS.find((t) => t.id === selectedTerm)?.name}` : ''}
             {selectedWeek !== 'all' ? ` · Week ${selectedWeek}` : ''}
@@ -500,11 +500,11 @@ export default function CourseLessonsAdminTab({
 
         {filteredLessons.length === 0 ? (
           <div className="p-10 text-center space-y-3">
-            <Film className="w-10 h-10 text-[#C4B5FD] mx-auto" />
-            <h4 className="font-display font-bold text-sm text-[#1E162B]">
+            <Film className="w-10 h-10 text-[#C4B5FD] dark:text-[#6D28D9] mx-auto" />
+            <h4 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
               No lessons in this curriculum slot
             </h4>
-            <p className="text-xs text-[#6B607C] max-w-sm mx-auto">
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] max-w-sm mx-auto">
               Add a new lesson with a YouTube link or video stream for this class, term, and week.
             </p>
             <button
@@ -515,7 +515,7 @@ export default function CourseLessonsAdminTab({
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-[#F0EDF8] text-xs">
+          <div className="divide-y divide-[#F0EDF8] dark:divide-[#26203B] text-xs">
             {filteredLessons.map((les) => {
               const cls = SCHOOL_CLASSES.find((c) => c.id === les.classId);
               const term = COURSE_TERMS.find((t) => t.id === les.termId);
@@ -525,26 +525,26 @@ export default function CourseLessonsAdminTab({
               return (
                 <div
                   key={les.id}
-                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] transition-colors"
+                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center font-display font-extrabold text-xs shrink-0 font-mono tabular-nums">
+                    <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center font-display font-extrabold text-xs shrink-0 font-mono tabular-nums">
                       W{les.weekNumber}
                     </div>
 
                     <div className="min-w-0 space-y-0.5 flex-1">
-                      <div className="text-[11px] font-semibold text-[#6B607C] truncate">
+                      <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] truncate">
                         {cls?.name || les.classId} · {term?.name || les.termId} ·{' '}
-                        <span className={les.isPremium ? 'text-amber-700 font-bold' : 'text-[#059669] font-bold'}>
+                        <span className={les.isPremium ? 'text-amber-700 dark:text-[#FCD34D] font-bold' : 'text-[#059669] dark:text-[#6EE7B7] font-bold'}>
                           {les.isPremium ? 'Premium' : 'Free'}
                         </span>
                       </div>
 
-                      <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                      <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                         {les.title}
                       </div>
 
-                      <div className="flex items-center gap-2 text-[11px] text-[#6B607C] flex-wrap">
+                      <div className="flex items-center gap-2 text-[11px] text-[#6B607C] dark:text-[#A79BBF] flex-wrap">
                         <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                           <Clock className="w-3 h-3" />
                           {les.durationMinutes}m
@@ -553,17 +553,17 @@ export default function CourseLessonsAdminTab({
                         <span className="truncate">{les.topic}</span>
                         <span>·</span>
                         {vidSrc.type === 'youtube' ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-[#E11D48]">
+                          <span className="inline-flex items-center gap-1 font-bold text-[#E11D48] dark:text-[#FDA4AF]">
                             <Youtube className="w-3.5 h-3.5" />
                             <span>YouTube</span>
                           </span>
                         ) : vidSrc.type === 'direct' ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-[#0284C7]">
+                          <span className="inline-flex items-center gap-1 font-bold text-[#0284C7] dark:text-[#7DD3FC]">
                             <Video className="w-3.5 h-3.5" />
                             <span>MP4 Video</span>
                           </span>
                         ) : (
-                          <span className="text-[#6B607C]">Audio / Slides</span>
+                          <span className="text-[#6B607C] dark:text-[#A79BBF]">Audio / Slides</span>
                         )}
                       </div>
                     </div>
@@ -575,8 +575,8 @@ export default function CourseLessonsAdminTab({
                       disabled={isBusy}
                       className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
                         les.isPremium
-                          ? 'bg-[#FEF3C7] text-[#B45309]'
-                          : 'bg-[#D1FAE5] text-[#047857]'
+                          ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                          : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                       }`}
                       title="Toggle Free / Premium access"
                     >
@@ -585,14 +585,14 @@ export default function CourseLessonsAdminTab({
                     </button>
                     <button
                       onClick={() => handleOpenEditModal(les)}
-                      className="w-9 h-9 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
                       title="Edit Lesson"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setDeletingLesson(les)}
-                      className="w-9 h-9 text-[#6B607C] hover:text-[#E11D48] hover:bg-rose-50 rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] hover:bg-rose-50 dark:hover:bg-[#881337]/40 rounded-xl transition-colors flex items-center justify-center cursor-pointer"
                       title="Delete Lesson"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -608,30 +608,30 @@ export default function CourseLessonsAdminTab({
       {/* Upload / Edit Lesson Bottom-Sheet Modal */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isSaving && setIsModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+            className="relative w-full max-w-2xl bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden max-h-[92dvh] flex flex-col"
           >
-            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-              <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
             </div>
 
             {/* Modal Header */}
-            <div className="px-5 py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] flex items-center justify-between shrink-0">
+            <div className="px-5 py-3.5 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D] flex items-center justify-between shrink-0">
               <div>
-                <h3 className="font-display font-extrabold text-[#1E162B] text-base">
+                <h3 className="font-display font-extrabold text-[#1E162B] dark:text-[#F4F1FA] text-base">
                   {editingLesson ? 'Edit Course Lesson' : 'Upload Course Lesson'}
                 </h3>
-                <p className="text-[11px] text-[#6B607C]">
+                <p className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">
                   Supports YouTube links (`youtube.com`, `youtu.be`, Shorts) and MP4 streams
                 </p>
               </div>
               <button
                 onClick={() => !isSaving && setIsModalOpen(false)}
-                className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -640,19 +640,19 @@ export default function CourseLessonsAdminTab({
             {/* Modal Body Form */}
             <form onSubmit={handleSaveLesson} className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
               {saveError && (
-                <div className="p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 rounded-2xl flex items-start gap-2 font-semibold">
-                  <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0 mt-0.5" />
+                <div className="p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-[#BE123C]/60 text-rose-900 dark:text-[#FDA4AF] rounded-2xl flex items-start gap-2 font-semibold">
+                  <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
                   <span>{saveError}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Target Class</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Target Class</label>
                   <select
                     value={formData.classId}
                     onChange={(e) => setFormData({ ...formData, classId: e.target.value as SchoolClassId })}
-                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     required
                   >
                     {SCHOOL_CLASSES.map((c) => (
@@ -664,11 +664,11 @@ export default function CourseLessonsAdminTab({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Academic Term</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Academic Term</label>
                   <select
                     value={formData.termId}
                     onChange={(e) => setFormData({ ...formData, termId: e.target.value as TermId })}
-                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     required
                   >
                     {COURSE_TERMS.map((t) => (
@@ -682,11 +682,11 @@ export default function CourseLessonsAdminTab({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Week (1 – 10)</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Week (1 – 10)</label>
                   <select
                     value={formData.weekNumber}
                     onChange={(e) => setFormData({ ...formData, weekNumber: Number(e.target.value) })}
-                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     required
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
@@ -698,14 +698,14 @@ export default function CourseLessonsAdminTab({
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Lesson Order in Week</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Lesson Order in Week</label>
                   <input
                     type="number"
                     min="1"
                     max="20"
                     value={formData.lessonOrder}
                     onChange={(e) => setFormData({ ...formData, lessonOrder: Number(e.target.value) })}
-                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-mono focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     required
                   />
                 </div>
@@ -713,25 +713,25 @@ export default function CourseLessonsAdminTab({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Lesson Title</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Lesson Title</label>
                   <input
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="e.g. Master the Long 'a' Vowel Sound"
-                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Topic</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Topic</label>
                   <input
                     type="text"
                     value={formData.topic}
                     onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
                     placeholder="e.g. Phonics & Speech"
-                    className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                   />
                 </div>
               </div>
@@ -740,7 +740,7 @@ export default function CourseLessonsAdminTab({
               <div className="space-y-2.5">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block font-bold text-[#1E162B] mb-1">
+                    <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                       YouTube Link or Video URL
                     </label>
                     <input
@@ -751,19 +751,19 @@ export default function CourseLessonsAdminTab({
                         setShowVideoPreview(false);
                       }}
                       placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                      className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                      className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-[#1E162B] mb-1">Duration (Mins)</label>
+                    <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Duration (Mins)</label>
                     <input
                       type="number"
                       min="1"
                       max="120"
                       value={formData.durationMinutes}
                       onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
-                      className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono focus:outline-none focus:border-[#6D28D9]"
+                      className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-mono focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                       required
                     />
                   </div>
@@ -771,13 +771,13 @@ export default function CourseLessonsAdminTab({
 
                 {/* Live Parsed Video Feedback */}
                 {formData.videoUrl.trim() !== '' && (
-                  <div className="p-3 rounded-2xl bg-[#F6F4FB] border border-[#E4DFEF] space-y-2.5">
+                  <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#2E2646] space-y-2.5">
                     {parsedPreviewSource.type === 'youtube' && parsedPreviewSource.videoId ? (
                       <>
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             {parsedPreviewSource.thumbnailUrl && (
-                              <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-black shrink-0 border border-[#E4DFEF]">
+                              <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-black shrink-0 border border-[#E4DFEF] dark:border-[#3D325B]">
                                 <Image
                                   src={parsedPreviewSource.thumbnailUrl}
                                   alt="YouTube thumbnail"
@@ -788,11 +788,11 @@ export default function CourseLessonsAdminTab({
                               </div>
                             )}
                             <div className="min-w-0">
-                              <div className="font-bold text-[#059669] flex items-center gap-1">
-                                <Youtube className="w-3.5 h-3.5 text-[#E11D48]" />
+                              <div className="font-bold text-[#059669] dark:text-[#6EE7B7] flex items-center gap-1">
+                                <Youtube className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FDA4AF]" />
                                 <span>YouTube Video Detected</span>
                               </div>
-                              <div className="font-mono text-[11px] text-[#6B607C] truncate">
+                              <div className="font-mono text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
                                 ID: {parsedPreviewSource.videoId}
                               </div>
                             </div>
@@ -800,7 +800,7 @@ export default function CourseLessonsAdminTab({
                           <button
                             type="button"
                             onClick={() => setShowVideoPreview((v) => !v)}
-                            className="px-3 py-1.5 bg-white hover:bg-[#EDE9FE] text-[#6D28D9] border border-[#E4DFEF] rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                            className="px-3 py-1.5 bg-white dark:bg-[#171324] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                           >
                             <Play className="w-3 h-3" />
                             <span>{showVideoPreview ? 'Hide' : 'Preview'}</span>
@@ -808,7 +808,7 @@ export default function CourseLessonsAdminTab({
                         </div>
 
                         {showVideoPreview && (
-                          <div className="rounded-xl overflow-hidden border border-[#E4DFEF]">
+                          <div className="rounded-xl overflow-hidden border border-[#E4DFEF] dark:border-[#2E2646]">
                             <LessonVideoPlayer
                               videoUrl={formData.videoUrl}
                               title={formData.title || 'YouTube Preview'}
@@ -818,20 +818,20 @@ export default function CourseLessonsAdminTab({
                       </>
                     ) : parsedPreviewSource.type === 'direct' ? (
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[#0284C7] font-bold">
+                        <div className="flex items-center gap-2 text-[#0284C7] dark:text-[#7DD3FC] font-bold">
                           <Video className="w-4 h-4" />
                           <span>Direct Video Stream Ready</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setShowVideoPreview((v) => !v)}
-                          className="px-3 py-1.5 bg-white text-[#6D28D9] border border-[#E4DFEF] rounded-xl text-[11px] font-bold cursor-pointer"
+                          className="px-3 py-1.5 bg-white dark:bg-[#171324] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[11px] font-bold cursor-pointer"
                         >
                           {showVideoPreview ? 'Hide' : 'Preview'}
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 text-amber-700 font-semibold">
+                      <div className="flex items-center gap-2 text-amber-700 dark:text-[#FCD34D] font-semibold">
                         <AlertCircle className="w-4 h-4 shrink-0" />
                         <span>
                           Unrecognized video URL. Paste a YouTube link (`youtube.com/watch?v=...` or `youtu.be/...`) or direct MP4 URL.
@@ -840,7 +840,7 @@ export default function CourseLessonsAdminTab({
                     )}
 
                     {showVideoPreview && parsedPreviewSource.type === 'direct' && (
-                      <div className="rounded-xl overflow-hidden border border-[#E4DFEF]">
+                      <div className="rounded-xl overflow-hidden border border-[#E4DFEF] dark:border-[#2E2646]">
                         <LessonVideoPlayer
                           videoUrl={formData.videoUrl}
                           title={formData.title || 'Video Preview'}
@@ -852,30 +852,30 @@ export default function CourseLessonsAdminTab({
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Description</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Describe the sounds and skills taught in this lesson..."
-                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                   Learning Objectives (One per line)
                 </label>
                 <textarea
                   rows={3}
                   value={formData.objectivesText}
                   onChange={(e) => setFormData({ ...formData, objectivesText: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl font-mono text-[11px] focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-mono text-[11px] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                   Key Vocabulary (Comma-separated)
                 </label>
                 <input
@@ -883,7 +883,7 @@ export default function CourseLessonsAdminTab({
                   value={formData.keyVocabularyText}
                   onChange={(e) => setFormData({ ...formData, keyVocabularyText: e.target.value })}
                   placeholder="Bake, Cake, Lake, Rain"
-                  className="w-full px-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                 />
               </div>
 
@@ -892,19 +892,19 @@ export default function CourseLessonsAdminTab({
                   type="checkbox"
                   checked={formData.isPremium}
                   onChange={(e) => setFormData({ ...formData, isPremium: e.target.checked })}
-                  className="rounded border-[#E4DFEF] text-[#6D28D9] focus:ring-[#6D28D9]"
+                  className="rounded border-[#E4DFEF] dark:border-[#3D325B] text-[#6D28D9] focus:ring-[#6D28D9]"
                 />
-                <span className="font-semibold text-[#1E162B]">
+                <span className="font-semibold text-[#1E162B] dark:text-[#F4F1FA]">
                   Require Approved Access / Subscription (Premium lesson)
                 </span>
               </label>
 
-              <div className="pt-4 border-t border-[#F0EDF8] flex items-center justify-end gap-2.5">
+              <div className="pt-4 border-t border-[#F0EDF8] dark:border-[#26203B] flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#1E162B] dark:text-[#F4F1FA] font-bold rounded-xl cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -925,23 +925,23 @@ export default function CourseLessonsAdminTab({
       {/* Delete Confirmation Modal */}
       {deletingLesson && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isDeleting && setDeletingLesson(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="relative w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-rose-50 text-[#E11D48] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-[#881337]/40 text-[#E11D48] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="space-y-1 min-w-0 flex-1">
-                <h3 className="font-display font-bold text-[#1E162B] text-base">
+                <h3 className="font-display font-bold text-[#1E162B] dark:text-[#F4F1FA] text-base">
                   Delete Course Lesson?
                 </h3>
-                <p className="text-xs text-[#6B607C] leading-relaxed">
-                  Permanently remove <strong className="text-[#1E162B]">&ldquo;{deletingLesson.title}&rdquo;</strong> from Week {deletingLesson.weekNumber}?
+                <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] leading-relaxed">
+                  Permanently remove <strong className="text-[#1E162B] dark:text-[#F4F1FA]">&ldquo;{deletingLesson.title}&rdquo;</strong> from Week {deletingLesson.weekNumber}?
                 </p>
               </div>
             </div>
@@ -951,7 +951,7 @@ export default function CourseLessonsAdminTab({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingLesson(null)}
-                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] hover:text-[#1E162B] bg-[#F6F4FB] rounded-xl cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>

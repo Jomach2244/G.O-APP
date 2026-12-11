@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   LayoutDashboard,
@@ -63,7 +64,7 @@ import {
 import { parseVideoSource } from '@/lib/videoUtils';
 import { soundFx } from '@/lib/soundEffects';
 import { AppMascot } from '@/components/app/AppMascot';
-import AuthModal from '@/components/AuthModal';
+import ThemeToggle from '@/components/app/ThemeToggle';
 import CourseLessonsAdminTab from './CourseLessonsAdminTab';
 
 type AdminSection =
@@ -100,10 +101,10 @@ interface AdminDashboardProps {
 }
 
 export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
-  const { currentUser, role, authLoading, addToast } = useAuth();
+  const router = useRouter();
+  const { currentUser, role, authLoading, addToast, logout } = useAuth();
   const [activeSection, setActiveSection] = useState<AdminSection>('overview');
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // Live Firestore-synchronized collections
   const [lessons, setLessons] = useState<ContentItem[]>(() => FirebaseReadyService.getLessons());
@@ -344,60 +345,78 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     setAppSettings(FirebaseReadyService.getAppSettings());
   };
 
-  // Loading state while auth session initializes
-  if (authLoading) {
+  useEffect(() => {
+    if (!authLoading && !currentUser) {
+      router.replace('/login?redirect=/admin');
+    }
+  }, [authLoading, currentUser, router]);
+
+  // Loading or redirecting unauthenticated visitors to /login
+  if (authLoading || !currentUser) {
     return (
-      <div className="min-h-screen bg-[#F6F4FB] flex items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-4">
-          <div className="h-20 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
-          <div className="h-44 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
+      <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] flex items-center justify-center p-6 text-center transition-colors">
+        <div className="w-full max-w-sm bg-white dark:bg-[#171324] rounded-3xl p-7 border border-[#E4DFEF] dark:border-[#2E2646] space-y-4">
+          <AppMascot mood="happy" size="md" className="mx-auto" />
+          <div className="space-y-1">
+            <h1 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
+              {authLoading ? 'Checking Admin Session...' : 'Redirecting to Sign In...'}
+            </h1>
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
+              Administrator authentication is required to access the Admin Console.
+            </p>
+          </div>
+          <div className="w-full h-2 bg-[#F0EDF8] dark:bg-[#221C36] rounded-full overflow-hidden">
+            <div className="h-full w-2/3 bg-[#6D28D9] rounded-full animate-pulse" />
+          </div>
         </div>
       </div>
     );
   }
 
-  // Dedicated RBAC access gate
+  // Dedicated RBAC access gate for authenticated non-admin or suspended accounts
   if (!hasAdminAccess) {
     return (
-      <div className="min-h-screen bg-[#F6F4FB] flex items-center justify-center p-5">
-        <div className="max-w-md w-full bg-white rounded-3xl p-7 border-2 border-[#E4DFEF] text-center space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] flex items-center justify-center p-5 transition-colors">
+        <div className="max-w-md w-full bg-white dark:bg-[#171324] rounded-3xl p-7 border-2 border-[#E4DFEF] dark:border-[#2E2646] text-center space-y-5">
+          <div className="flex justify-end">
+            <ThemeToggle variant="icon" />
+          </div>
+          <div className="w-16 h-16 rounded-2xl bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center mx-auto">
             <Shield className="w-8 h-8" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="font-display font-extrabold text-xl text-[#1E162B]">
-              Admin Console Access Required
+            <h1 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
+              Admin Console Access Restricted
             </h1>
-            <p className="text-xs text-[#6B607C] leading-relaxed">
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] leading-relaxed">
               This dedicated workspace is restricted to active authorized school owners and staff members.
             </p>
           </div>
 
-          <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs text-[#6B607C]">
+          <div className="p-3.5 bg-[#F6F4FB] dark:bg-[#221C36] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] text-xs text-[#6B607C] dark:text-[#A79BBF]">
             Signed in as:{' '}
-            <strong className="text-[#1E162B]">
-              {currentUser
-                ? `${currentUser.email} (${role.replace('_', ' ')} · ${currentUser.status})`
-                : 'Guest Visitor'}
+            <strong className="text-[#1E162B] dark:text-[#F4F1FA]">
+              {`${currentUser.email} (${role.replace('_', ' ')} · ${currentUser.status})`}
             </strong>
           </div>
 
           <div className="space-y-2.5">
             <button
-              onClick={() => {
+              onClick={async () => {
                 soundFx.playClick();
-                setIsAuthModalOpen(true);
+                await logout();
+                router.replace('/login?redirect=/admin');
               }}
               className="w-full py-3 bg-[#6D28D9] hover:bg-[#5B21B6] text-white font-bold text-xs rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogIn className="w-4 h-4" />
-              <span>{currentUser ? 'Switch / Sign In as Admin' : 'Sign In as Staff / Owner'}</span>
+              <span>Sign Out &amp; Switch to Admin Account</span>
             </button>
 
             {onBackToApp ? (
               <button
                 onClick={onBackToApp}
-                className="w-full py-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-white dark:bg-[#221C36] hover:bg-[#FAF9FD] dark:hover:bg-[#2A2342] text-[#1E162B] dark:text-[#F4F1FA] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] dark:border-[#3D325B] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Return to Student App</span>
@@ -405,7 +424,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             ) : (
               <Link
                 href="/"
-                className="w-full py-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] flex items-center justify-center gap-2"
+                className="w-full py-3 bg-white dark:bg-[#221C36] hover:bg-[#FAF9FD] dark:hover:bg-[#2A2342] text-[#1E162B] dark:text-[#F4F1FA] font-bold text-xs rounded-2xl border-2 border-[#E4DFEF] dark:border-[#3D325B] flex items-center justify-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Return to Student App</span>
@@ -413,12 +432,6 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             )}
           </div>
         </div>
-
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          initialMode="signin"
-          onClose={() => setIsAuthModalOpen(false)}
-        />
       </div>
     );
   }
@@ -1084,8 +1097,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       id: 'overview',
       label: 'Overview',
       icon: LayoutDashboard,
-      accent: 'text-[#6D28D9]',
-      activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+      accent: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+      activeClass: 'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#C4B5FD] dark:border-[#6D28D9] text-[#5B21B6] dark:text-[#EDE9FE]',
     },
     ...(isContentManager
       ? [
@@ -1093,31 +1106,31 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             id: 'course_lessons' as AdminSection,
             label: 'Curriculum',
             icon: GraduationCap,
-            accent: 'text-[#0284C7]',
-            activeClass: 'bg-[#E0F2FE] border-[#7DD3FC] text-[#0369A1]',
+            accent: 'text-[#0284C7] dark:text-[#7DD3FC]',
+            activeClass: 'bg-[#E0F2FE] dark:bg-[#0C4A6E]/55 border-[#7DD3FC] dark:border-[#0284C7] text-[#0369A1] dark:text-[#BAE6FD]',
           },
           {
             id: 'content' as AdminSection,
             label: 'Catalog & Videos',
             icon: Film,
-            accent: 'text-[#6D28D9]',
-            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            accent: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+            activeClass: 'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#C4B5FD] dark:border-[#6D28D9] text-[#5B21B6] dark:text-[#EDE9FE]',
             count: allContent.length,
           },
           {
             id: 'good_manners' as AdminSection,
             label: 'Good Manners',
             icon: Heart,
-            accent: 'text-[#E11D48]',
-            activeClass: 'bg-[#FFE4E6] border-[#FDA4AF] text-[#BE123C]',
+            accent: 'text-[#E11D48] dark:text-[#FDA4AF]',
+            activeClass: 'bg-[#FFE4E6] dark:bg-[#881337]/50 border-[#FDA4AF] dark:border-[#E11D48] text-[#BE123C] dark:text-[#FECDD3]',
             count: manners.length,
           },
           {
             id: 'games' as AdminSection,
             label: 'Games Lab',
             icon: Gamepad2,
-            accent: 'text-[#059669]',
-            activeClass: 'bg-[#D1FAE5] border-[#6EE7B7] text-[#047857]',
+            accent: 'text-[#059669] dark:text-[#6EE7B7]',
+            activeClass: 'bg-[#D1FAE5] dark:bg-[#064E3B]/55 border-[#6EE7B7] dark:border-[#059669] text-[#047857] dark:text-[#A7F3D0]',
             count: games.length,
           },
         ]
@@ -1128,16 +1141,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             id: 'access_grants' as AdminSection,
             label: 'Content Access',
             icon: KeyRound,
-            accent: 'text-[#6D28D9]',
-            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            accent: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+            activeClass: 'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#C4B5FD] dark:border-[#6D28D9] text-[#5B21B6] dark:text-[#EDE9FE]',
             count: activeGrantsCount,
           },
           {
             id: 'requests' as AdminSection,
             label: 'Access Requests',
             icon: FileCheck,
-            accent: 'text-[#D97706]',
-            activeClass: 'bg-[#FEF3C7] border-[#FCD34D] text-[#B45309]',
+            accent: 'text-[#D97706] dark:text-[#FCD34D]',
+            activeClass: 'bg-[#FEF3C7] dark:bg-[#78350F]/45 border-[#FCD34D] dark:border-[#D97706] text-[#B45309] dark:text-[#FDE68A]',
             count: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
           },
         ]
@@ -1148,8 +1161,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             id: 'payments' as AdminSection,
             label: 'Payments',
             icon: CreditCard,
-            accent: 'text-[#059669]',
-            activeClass: 'bg-[#D1FAE5] border-[#6EE7B7] text-[#047857]',
+            accent: 'text-[#059669] dark:text-[#6EE7B7]',
+            activeClass: 'bg-[#D1FAE5] dark:bg-[#064E3B]/55 border-[#6EE7B7] dark:border-[#059669] text-[#047857] dark:text-[#A7F3D0]',
           },
         ]
       : []),
@@ -1159,23 +1172,23 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             id: 'users' as AdminSection,
             label: 'Users',
             icon: Users,
-            accent: 'text-[#6D28D9]',
-            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            accent: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+            activeClass: 'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#C4B5FD] dark:border-[#6D28D9] text-[#5B21B6] dark:text-[#EDE9FE]',
             count: users.length,
           },
           {
             id: 'staff' as AdminSection,
             label: 'Staff Team',
             icon: UserCheck,
-            accent: 'text-[#0284C7]',
-            activeClass: 'bg-[#E0F2FE] border-[#7DD3FC] text-[#0369A1]',
+            accent: 'text-[#0284C7] dark:text-[#7DD3FC]',
+            activeClass: 'bg-[#E0F2FE] dark:bg-[#0C4A6E]/55 border-[#7DD3FC] dark:border-[#0284C7] text-[#0369A1] dark:text-[#BAE6FD]',
           },
           {
             id: 'settings' as AdminSection,
             label: 'App Settings',
             icon: Settings,
-            accent: 'text-[#6D28D9]',
-            activeClass: 'bg-[#EDE9FE] border-[#C4B5FD] text-[#5B21B6]',
+            accent: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+            activeClass: 'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#C4B5FD] dark:border-[#6D28D9] text-[#5B21B6] dark:text-[#EDE9FE]',
           },
         ]
       : []),
@@ -1183,8 +1196,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       id: 'logs',
       label: 'Audit Logs',
       icon: History,
-      accent: 'text-[#6B607C]',
-      activeClass: 'bg-[#F0EDF8] border-[#D8D0E8] text-[#1E162B]',
+      accent: 'text-[#6B607C] dark:text-[#A79BBF]',
+      activeClass: 'bg-[#F0EDF8] dark:bg-[#221C36] border-[#D8D0E8] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA]',
     },
   ];
 
@@ -1197,20 +1210,20 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F6F4FB] text-[#1E162B] flex flex-row font-sans antialiased">
+    <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] text-[#1E162B] dark:text-[#F4F1FA] flex flex-row font-sans antialiased">
       {/* 1. Desktop Persistent Admin App Rail */}
-      <aside className="hidden md:flex flex-col w-20 lg:w-64 bg-white border-r border-[#E4DFEF] h-screen sticky top-0 shrink-0 select-none z-30">
-        <div className="p-3 lg:px-5 lg:py-4 flex items-center justify-center lg:justify-between border-b border-[#F0EDF8]">
+      <aside className="hidden md:flex flex-col w-20 lg:w-64 bg-white dark:bg-[#171324] border-r border-[#E4DFEF] dark:border-[#2E2646] h-screen sticky top-0 shrink-0 select-none z-30">
+        <div className="p-3 lg:px-5 lg:py-4 flex items-center justify-center lg:justify-between border-b border-[#F0EDF8] dark:border-[#26203B]">
           <button
             onClick={() => switchSection('overview')}
             className="flex items-center gap-2.5 text-left cursor-pointer"
           >
             <AppMascot mood="happy" size="sm" />
             <div className="hidden lg:block min-w-0">
-              <div className="font-display font-extrabold text-base tracking-tight text-[#6D28D9] leading-none">
+              <div className="font-display font-extrabold text-base tracking-tight text-[#6D28D9] dark:text-[#C4B5FD] leading-none">
                 Admin Console
               </div>
-              <div className="text-[11px] font-medium text-[#6B607C] mt-0.5 capitalize truncate">
+              <div className="text-[11px] font-medium text-[#6B607C] dark:text-[#A79BBF] mt-0.5 capitalize truncate">
                 {role.replace('_', ' ')}
               </div>
             </div>
@@ -1229,7 +1242,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 className={`w-full flex items-center justify-center lg:justify-between gap-2.5 px-2.5 lg:px-3.5 py-2.5 rounded-2xl border-2 text-xs font-bold transition-all cursor-pointer active:scale-[0.98] ${
                   isActive
                     ? item.activeClass
-                    : 'border-transparent text-[#6B607C] hover:bg-[#F6F4FB] hover:text-[#1E162B]'
+                    : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#F6F4FB] dark:hover:bg-[#221C36] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -1246,33 +1259,35 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
           })}
         </nav>
 
-        <div className="p-2.5 lg:p-3.5 border-t border-[#F0EDF8] space-y-2">
+        <div className="p-2.5 lg:p-3.5 border-t border-[#F0EDF8] dark:border-[#26203B] space-y-2">
           <div className="hidden lg:flex items-center gap-2.5 px-2 py-1.5">
             <div className="w-8 h-8 rounded-xl bg-[#6D28D9] text-white flex items-center justify-center font-display font-bold text-xs shrink-0">
               {currentUser?.displayName?.[0]?.toUpperCase() || 'A'}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-[#1E162B] truncate">
+              <div className="text-xs font-bold text-[#1E162B] dark:text-[#F4F1FA] truncate">
                 {currentUser?.displayName}
               </div>
-              <div className="text-[10px] text-[#6B607C] truncate">{currentUser?.email}</div>
+              <div className="text-[10px] text-[#6B607C] dark:text-[#A79BBF] truncate">{currentUser?.email}</div>
             </div>
           </div>
+
+          <ThemeToggle variant="sidebar" />
 
           {onBackToApp ? (
             <button
               onClick={onBackToApp}
-              className="w-full py-2.5 px-3 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-3 bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#1E162B] dark:text-[#F4F1FA] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9]" />
+              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9] dark:text-[#C4B5FD]" />
               <span className="hidden lg:inline">Student App</span>
             </button>
           ) : (
             <Link
               href="/"
-              className="w-full py-2.5 px-3 bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#1E162B] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 px-3 bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#1E162B] dark:text-[#F4F1FA] rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9]" />
+              <ArrowLeft className="w-4 h-4 shrink-0 text-[#6D28D9] dark:text-[#C4B5FD]" />
               <span className="hidden lg:inline">Student App</span>
             </Link>
           )}
@@ -1282,30 +1297,32 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* 2. Main Admin Viewport */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {/* Sticky 3-Zone Top Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-[#F6F4FB]/92 backdrop-blur-md border-b border-[#E4DFEF] px-3.5 sm:px-6 flex items-center justify-between gap-2 select-none">
+        <header className="sticky top-0 z-30 h-14 bg-[#F6F4FB]/92 dark:bg-[#0D0B14]/90 backdrop-blur-md border-b border-[#E4DFEF] dark:border-[#2E2646] px-3.5 sm:px-6 flex items-center justify-between gap-2 select-none">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="md:hidden w-9 h-9 rounded-xl bg-white border border-[#E4DFEF] flex items-center justify-center text-[#6D28D9] shrink-0 active:scale-95"
+              className="md:hidden w-9 h-9 rounded-xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] flex items-center justify-center text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 active:scale-95"
               title="Return to Student App"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <div className="min-w-0 flex items-center gap-1.5 text-sm sm:text-base font-display font-extrabold text-[#1E162B] truncate">
-              <span className="hidden sm:inline text-[#6B607C] font-semibold">Admin</span>
-              <span className="hidden sm:inline text-[#6B607C]">/</span>
+            <div className="min-w-0 flex items-center gap-1.5 text-sm sm:text-base font-display font-extrabold text-[#1E162B] dark:text-[#F4F1FA] truncate">
+              <span className="hidden sm:inline text-[#6B607C] dark:text-[#A79BBF] font-semibold">Admin</span>
+              <span className="hidden sm:inline text-[#6B607C] dark:text-[#A79BBF]">/</span>
               <span className="truncate">{SECTION_LABELS[activeSection]}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle variant="icon" className="bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646]" />
+
             <button
               onClick={handleSyncFirestore}
               disabled={isSyncingFirestore}
-              className="h-9 px-3 bg-white hover:bg-[#FAF9FD] text-[#1E162B] border border-[#E4DFEF] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+              className="h-9 px-3 bg-white dark:bg-[#171324] hover:bg-[#FAF9FD] dark:hover:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] border border-[#E4DFEF] dark:border-[#2E2646] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
               title="Sync Firestore collections"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#6D28D9] ${isSyncingFirestore ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-[#6D28D9] dark:text-[#C4B5FD] ${isSyncingFirestore ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Sync</span>
             </button>
 
@@ -1322,7 +1339,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
             <Link
               href="/"
-              className="hidden sm:inline-flex md:hidden h-9 px-3 bg-white border border-[#E4DFEF] rounded-xl text-xs font-bold text-[#6D28D9] items-center gap-1.5 whitespace-nowrap"
+              className="hidden sm:inline-flex md:hidden h-9 px-3 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-xl text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] items-center gap-1.5 whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>App</span>
@@ -1333,9 +1350,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         {/* Scrollable Workspace Content */}
         <main className="flex-1 p-3.5 sm:p-6 pb-24 md:pb-10 max-w-6xl w-full mx-auto space-y-4">
           {syncError && (
-            <div className="p-3.5 rounded-2xl bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 text-xs flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-2xl bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-[#BE123C]/60 text-rose-900 dark:text-[#FDA4AF] text-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 font-semibold">
-                <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0" />
+                <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF] shrink-0" />
                 <span>{syncError}</span>
               </div>
               <button
@@ -1358,16 +1375,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               {/* SECTION 1: OVERVIEW */}
               {activeSection === 'overview' && (
                 <div className="space-y-5">
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] text-[#059669] flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] dark:bg-[#064E3B]/45 text-[#059669] dark:text-[#6EE7B7] flex items-center justify-center shrink-0">
                         <Database className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-display font-extrabold text-sm sm:text-base text-[#1E162B]">
+                        <div className="font-display font-extrabold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA]">
                           Cloud Firestore Real-Time Sync Active
                         </div>
-                        <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                        <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] font-mono truncate">
                           {activeGrantsCount} active content grants · {pendingRequestsCount} pending requests
                         </div>
                       </div>
@@ -1377,7 +1394,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       {isSupport && (
                         <button
                           onClick={() => switchSection('access_grants')}
-                          className="px-4 py-2.5 min-h-[42px] bg-[#F6F4FB] hover:bg-[#EDE9FE] text-[#5B21B6] text-xs font-bold rounded-2xl border border-[#DDD6FE] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="px-4 py-2.5 min-h-[42px] bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD] text-xs font-bold rounded-2xl border border-[#DDD6FE] dark:border-[#3D325B] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <KeyRound className="w-4 h-4" />
                           <span>Grant / Revoke Access</span>
@@ -1397,108 +1414,108 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
                   {/* 4 Metric Cards */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                    <div className="p-4 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                         <span>Users</span>
-                        <Users className="w-4 h-4 text-[#6D28D9]" />
+                        <Users className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />
                       </div>
-                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
+                      <div className="font-display font-extrabold text-2xl text-[#1E162B] dark:text-[#F4F1FA] mt-1.5 font-mono tabular-nums">
                         {users.length}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Firestore profiles</div>
+                      <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] mt-0.5">Firestore profiles</div>
                     </div>
 
-                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                    <div className="p-4 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                         <span>Content Grants</span>
-                        <KeyRound className="w-4 h-4 text-[#059669]" />
+                        <KeyRound className="w-4 h-4 text-[#059669] dark:text-[#6EE7B7]" />
                       </div>
-                      <div className="font-display font-extrabold text-2xl text-[#059669] mt-1.5 font-mono tabular-nums">
+                      <div className="font-display font-extrabold text-2xl text-[#059669] dark:text-[#6EE7B7] mt-1.5 font-mono tabular-nums">
                         {activeGrantsCount}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Active unlocked records</div>
+                      <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] mt-0.5">Active unlocked records</div>
                     </div>
 
-                    <div className="p-4 bg-white rounded-2xl border border-[#E4DFEF]">
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                    <div className="p-4 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                         <span>Good Manners</span>
-                        <Heart className="w-4 h-4 text-[#E11D48]" />
+                        <Heart className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF]" />
                       </div>
-                      <div className="font-display font-extrabold text-2xl text-[#1E162B] mt-1.5 font-mono tabular-nums">
+                      <div className="font-display font-extrabold text-2xl text-[#1E162B] dark:text-[#F4F1FA] mt-1.5 font-mono tabular-nums">
                         {manners.filter((m) => m.published).length}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Etiquette modules</div>
+                      <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] mt-0.5">Etiquette modules</div>
                     </div>
 
                     <button
                       onClick={() => switchSection('requests')}
-                      className="p-4 bg-white hover:border-[#F59E0B] rounded-2xl border border-[#E4DFEF] text-left transition-colors cursor-pointer"
+                      className="p-4 bg-white dark:bg-[#171324] hover:border-[#F59E0B] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] text-left transition-colors cursor-pointer"
                     >
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                         <span>Pending Requests</span>
                         <FileCheck className="w-4 h-4 text-[#F59E0B]" />
                       </div>
-                      <div className="font-display font-extrabold text-2xl text-[#D97706] mt-1.5 font-mono tabular-nums">
+                      <div className="font-display font-extrabold text-2xl text-[#D97706] dark:text-[#FCD34D] mt-1.5 font-mono tabular-nums">
                         {pendingRequestsCount}
                       </div>
-                      <div className="text-[11px] text-[#6B607C] mt-0.5">Tap to review</div>
+                      <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] mt-0.5">Tap to review</div>
                     </button>
                   </div>
 
                   {/* Catalog Summary + Activity Stream */}
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    <div className="p-5 bg-white rounded-3xl border border-[#E4DFEF] space-y-3">
-                      <h2 className="font-display font-bold text-sm text-[#1E162B]">
+                    <div className="p-5 bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] space-y-3">
+                      <h2 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
                         Catalog Breakdown
                       </h2>
-                      <div className="divide-y divide-[#F0EDF8] text-xs">
+                      <div className="divide-y divide-[#F0EDF8] dark:divide-[#26203B] text-xs">
                         <div className="py-2.5 flex justify-between items-center">
-                          <span className="text-[#6B607C]">Video Lessons</span>
-                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{lessons.length}</span>
+                          <span className="text-[#6B607C] dark:text-[#A79BBF]">Video Lessons</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B] dark:text-[#F4F1FA]">{lessons.length}</span>
                         </div>
                         <div className="py-2.5 flex justify-between items-center">
-                          <span className="text-[#6B607C]">Good Manners</span>
-                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{manners.length}</span>
+                          <span className="text-[#6B607C] dark:text-[#A79BBF]">Good Manners</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B] dark:text-[#F4F1FA]">{manners.length}</span>
                         </div>
                         <div className="py-2.5 flex justify-between items-center">
-                          <span className="text-[#6B607C]">Interactive Games</span>
-                          <span className="font-bold font-mono tabular-nums text-[#1E162B]">{games.length}</span>
+                          <span className="text-[#6B607C] dark:text-[#A79BBF]">Interactive Games</span>
+                          <span className="font-bold font-mono tabular-nums text-[#1E162B] dark:text-[#F4F1FA]">{games.length}</span>
                         </div>
                         <div className="py-2.5 flex justify-between items-center">
-                          <span className="text-[#6B607C]">Curriculum Lessons</span>
-                          <span className="font-bold font-mono tabular-nums text-[#6D28D9]">
+                          <span className="text-[#6B607C] dark:text-[#A79BBF]">Curriculum Lessons</span>
+                          <span className="font-bold font-mono tabular-nums text-[#6D28D9] dark:text-[#C4B5FD]">
                             {courseLessons.length}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="lg:col-span-2 p-5 bg-white rounded-3xl border border-[#E4DFEF] space-y-3">
+                    <div className="lg:col-span-2 p-5 bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] space-y-3">
                       <div className="flex items-center justify-between">
-                        <h2 className="font-display font-bold text-sm text-[#1E162B]">
+                        <h2 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
                           Recent Activity
                         </h2>
                         <button
                           onClick={() => switchSection('logs')}
-                          className="text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                          className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
                         >
                           View All
                         </button>
                       </div>
-                      <div className="divide-y divide-[#F0EDF8]">
+                      <div className="divide-y divide-[#F0EDF8] dark:divide-[#26203B]">
                         {logs.slice(0, 5).map((log) => (
                           <div key={log.id} className="py-2.5 flex items-start gap-3 text-xs">
-                            <div className="w-8 h-8 rounded-xl bg-[#F6F4FB] text-[#6D28D9] flex items-center justify-center shrink-0 mt-0.5">
+                            <div className="w-8 h-8 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shrink-0 mt-0.5">
                               <History className="w-3.5 h-3.5" />
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-bold text-[#1E162B] truncate">{log.actorName}</span>
-                                <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] shrink-0">
+                                <span className="font-bold text-[#1E162B] dark:text-[#F4F1FA] truncate">{log.actorName}</span>
+                                <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] dark:text-[#A79BBF] shrink-0">
                                   {new Date(log.timestamp).toLocaleDateString()}
                                 </span>
                               </div>
-                              <p className="text-[11px] text-[#6B607C] mt-0.5 line-clamp-1">{log.details}</p>
+                              <p className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] mt-0.5 line-clamp-1">{log.details}</p>
                             </div>
                           </div>
                         ))}
@@ -1522,10 +1539,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Catalog & Video Library
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Create and publish standalone video lessons, manners modules, and games.
                       </p>
                     </div>
@@ -1547,7 +1564,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                           contentCategoryFilter === cat
                             ? 'bg-[#6D28D9] text-white'
-                            : 'bg-white border border-[#E4DFEF] text-[#6B607C] hover:text-[#1E162B]'
+                            : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                         }`}
                       >
                         {cat === 'all'
@@ -1561,27 +1578,27 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     ))}
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
-                    <div className="divide-y divide-[#F0EDF8] text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
+                    <div className="divide-y divide-[#F0EDF8] dark:divide-[#26203B] text-xs">
                       {filteredContent.map((item) => {
                         const vidSrc = parseVideoSource(item.mediaUrl);
                         const isBusy = togglingContentId === item.id;
                         return (
                           <div
                             key={item.id}
-                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]"
+                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]"
                           >
                             <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-[11px] font-semibold text-[#6B607C] capitalize">
+                              <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] capitalize">
                                 {item.category.replace('_', ' ')} · {item.level} · {item.durationMinutes}m
                                 {item.category === 'video_lesson' && vidSrc.type === 'youtube' && (
-                                  <span className="text-[#E11D48] font-bold"> · YouTube</span>
+                                  <span className="text-[#E11D48] dark:text-[#FDA4AF] font-bold"> · YouTube</span>
                                 )}
                               </div>
-                              <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                              <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                                 {item.title}
                               </div>
-                              <div className="text-[11px] text-[#6B607C] truncate">{item.topic}</div>
+                              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">{item.topic}</div>
                             </div>
 
                             <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
@@ -1589,7 +1606,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                 {isSupport && item.isPremium && (
                                   <button
                                     onClick={() => openGrantAccessModal(item.id)}
-                                    className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] inline-flex items-center gap-1 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] dark:bg-[#2E1F5E] hover:bg-[#DDD6FE] dark:hover:bg-[#3B2978] text-[#5B21B6] dark:text-[#C4B5FD] inline-flex items-center gap-1 cursor-pointer"
                                     title="Grant access to a student"
                                   >
                                     <KeyRound className="w-3 h-3" />
@@ -1602,8 +1619,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                   disabled={isBusy}
                                   className={`px-2.5 py-1 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 ${
                                     item.isPremium
-                                      ? 'bg-[#FEF3C7] text-[#B45309]'
-                                      : 'bg-[#D1FAE5] text-[#047857]'
+                                      ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                                      : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                                   }`}
                                 >
                                   {item.isPremium ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
@@ -1615,8 +1632,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                   disabled={isBusy}
                                   className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
                                     item.published
-                                      ? 'bg-[#EDE9FE] text-[#5B21B6]'
-                                      : 'bg-[#F6F4FB] text-[#6B607C]'
+                                      ? 'bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD]'
+                                      : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
                                   }`}
                                 >
                                   {item.published ? 'Published' : 'Draft'}
@@ -1626,14 +1643,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               <div className="flex items-center gap-1">
                                 <button
                                   onClick={() => openEditContentModal(item)}
-                                  className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#EDE9FE] rounded-xl flex items-center justify-center cursor-pointer"
+                                  className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] rounded-xl flex items-center justify-center cursor-pointer"
                                   title="Edit"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => setDeletingContentItem(item)}
-                                  className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] hover:bg-rose-50 rounded-xl flex items-center justify-center cursor-pointer"
+                                  className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] hover:bg-rose-50 dark:hover:bg-[#881337]/40 rounded-xl flex items-center justify-center cursor-pointer"
                                   title="Delete"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1653,10 +1670,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Good Manners & Etiquette
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Manage character guides, grant/revoke per-student permissions, and update tiers.
                       </p>
                     </div>
@@ -1664,7 +1681,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       {isSupport && (
                         <button
                           onClick={() => openGrantAccessModal(manners[0]?.id)}
-                          className="px-4 py-2.5 min-h-[44px] bg-white hover:bg-[#FAF9FD] text-[#5B21B6] border-2 border-[#DDD6FE] text-xs font-bold rounded-2xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="px-4 py-2.5 min-h-[44px] bg-white dark:bg-[#171324] hover:bg-[#FAF9FD] dark:hover:bg-[#221C36] text-[#5B21B6] dark:text-[#C4B5FD] border-2 border-[#DDD6FE] dark:border-[#3D325B] text-xs font-bold rounded-2xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
                           <KeyRound className="w-4 h-4" />
                           <span>Grant Access</span>
@@ -1680,21 +1697,21 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5">
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder="Search manners..."
                         value={searchManners}
                         onChange={(e) => setSearchManners(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                       />
                     </div>
                     <select
                       value={mannersLevelFilter}
                       onChange={(e) => setMannersLevelFilter(e.target.value as 'all' | LearningLevel)}
-                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Levels</option>
                       <option value="Beginner">Beginner</option>
@@ -1704,7 +1721,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     <select
                       value={mannersTierFilter}
                       onChange={(e) => setMannersTierFilter(e.target.value as 'all' | 'free' | 'premium')}
-                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Tiers</option>
                       <option value="free">Free</option>
@@ -1712,7 +1729,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </select>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredManners.map((item) => {
                       const isBusy = togglingContentId === item.id;
                       const activeGrantUsers = contentGrants.filter(
@@ -1720,15 +1737,15 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       ).length;
 
                       return (
-                        <div key={item.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div key={item.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-semibold text-[#6B607C]">
+                            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                               {item.level} · {item.topic} ·{' '}
-                              <span className={item.isPremium ? 'text-amber-700 font-bold' : 'text-[#059669] font-bold'}>
+                              <span className={item.isPremium ? 'text-amber-700 dark:text-[#FCD34D] font-bold' : 'text-[#059669] dark:text-[#6EE7B7] font-bold'}>
                                 {item.isPremium ? `Premium (${activeGrantUsers} granted)` : 'Free'}
                               </span>
                             </div>
-                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                            <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                               {item.title}
                             </div>
                           </div>
@@ -1736,7 +1753,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             {isSupport && (
                               <button
                                 onClick={() => openGrantAccessModal(item.id)}
-                                className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#EDE9FE] dark:bg-[#2E1F5E] hover:bg-[#DDD6FE] dark:hover:bg-[#3B2978] text-[#5B21B6] dark:text-[#C4B5FD] inline-flex items-center gap-1 cursor-pointer"
                               >
                                 <KeyRound className="w-3 h-3" />
                                 <span>Grant User</span>
@@ -1746,7 +1763,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               onClick={() => handleTogglePremium(item)}
                               disabled={isBusy}
                               className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.isPremium ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#D1FAE5] text-[#047857]'
+                                item.isPremium
+                                  ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                                  : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                               }`}
                             >
                               {item.isPremium ? 'Premium' : 'Free'}
@@ -1755,21 +1774,23 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               onClick={() => handleTogglePublish(item)}
                               disabled={isBusy}
                               className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                                item.published
+                                  ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                  : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
                               }`}
                             >
                               {item.published ? 'Published' : 'Draft'}
                             </button>
                             <button
                               onClick={() => openEditContentModal(item)}
-                              className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] rounded-xl flex items-center justify-center cursor-pointer"
                               title="Edit"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setDeletingContentItem(item)}
-                              className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] rounded-xl flex items-center justify-center cursor-pointer"
                               title="Delete"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1787,10 +1808,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Games Lab Management
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Manage interactive phonics challenges, grammar quizzes, and spelling games.
                       </p>
                     </div>
@@ -1803,21 +1824,21 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </button>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5">
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5">
                     <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder="Search games..."
                         value={searchGames}
                         onChange={(e) => setSearchGames(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                       />
                     </div>
                     <select
                       value={gamesLevelFilter}
                       onChange={(e) => setGamesLevelFilter(e.target.value as 'all' | LearningLevel)}
-                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Levels</option>
                       <option value="Beginner">Beginner</option>
@@ -1827,7 +1848,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     <select
                       value={gamesTierFilter}
                       onChange={(e) => setGamesTierFilter(e.target.value as 'all' | 'free' | 'premium')}
-                      className="text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl px-3 py-2 font-semibold text-[#1E162B]"
+                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Tiers</option>
                       <option value="free">Free</option>
@@ -1835,16 +1856,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </select>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredGames.map((item) => {
                       const isBusy = togglingContentId === item.id;
                       return (
-                        <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                           <div className="min-w-0 flex-1">
-                            <div className="text-[11px] font-semibold text-[#6B607C]">
+                            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                               {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
                             </div>
-                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                            <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                               {item.title}
                             </div>
                           </div>
@@ -1853,7 +1874,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               onClick={() => handleTogglePremium(item)}
                               disabled={isBusy}
                               className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.isPremium ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#D1FAE5] text-[#047857]'
+                                item.isPremium
+                                  ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                                  : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                               }`}
                             >
                               {item.isPremium ? 'Premium' : 'Free'}
@@ -1862,20 +1885,22 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               onClick={() => handleTogglePublish(item)}
                               disabled={isBusy}
                               className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.published ? 'bg-[#D1FAE5] text-[#047857]' : 'bg-[#F6F4FB] text-[#6B607C]'
+                                item.published
+                                  ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                  : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
                               }`}
                             >
                               {item.published ? 'Published' : 'Draft'}
                             </button>
                             <button
                               onClick={() => openEditContentModal(item)}
-                              className="w-8 h-8 text-[#6B607C] hover:text-[#6D28D9] rounded-xl flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] rounded-xl flex items-center justify-center cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setDeletingContentItem(item)}
-                              className="w-8 h-8 text-[#6B607C] hover:text-[#E11D48] rounded-xl flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] rounded-xl flex items-center justify-center cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1892,10 +1917,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Content Access Permissions
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Grant or revoke individual Good Manners, Video Lesson, and Curriculum permissions in real time.
                       </p>
                     </div>
@@ -1908,15 +1933,15 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </button>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E4DFEF] p-3 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
                     <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         placeholder="Search student email, name, or content..."
                         value={searchGrant}
                         onChange={(e) => setSearchGrant(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                       />
                     </div>
                     <div className="flex gap-1.5">
@@ -1927,7 +1952,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
                             grantFilter === st
                               ? 'bg-[#6D28D9] text-white'
-                              : 'bg-[#F6F4FB] text-[#6B607C]'
+                              : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
                           }`}
                         >
                           {st}
@@ -1936,11 +1961,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredGrants.length === 0 ? (
-                      <div className="p-10 text-center space-y-2 text-[#6B607C]">
-                        <KeyRound className="w-8 h-8 text-[#C4B5FD] mx-auto" />
-                        <p className="font-bold text-[#1E162B]">No content access records match</p>
+                      <div className="p-10 text-center space-y-2 text-[#6B607C] dark:text-[#A79BBF]">
+                        <KeyRound className="w-8 h-8 text-[#C4B5FD] dark:text-[#6D28D9] mx-auto" />
+                        <p className="font-bold text-[#1E162B] dark:text-[#F4F1FA]">No content access records match</p>
                         <p className="text-xs">Use &ldquo;Grant Content Access&rdquo; to unlock a Good Manners or Video item for a user.</p>
                       </div>
                     ) : (
@@ -1949,31 +1974,31 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         return (
                           <div
                             key={grant.id}
-                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]"
+                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]"
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-display font-bold text-sm text-[#1E162B]">
+                                <span className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
                                   {grant.userName || grant.userId}
                                 </span>
                                 <span
                                   className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
                                     grant.status === 'active'
-                                      ? 'bg-[#D1FAE5] text-[#047857]'
-                                      : 'bg-[#FFE4E6] text-[#BE123C]'
+                                      ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                      : 'bg-[#FFE4E6] dark:bg-[#881337]/45 text-[#BE123C] dark:text-[#FDA4AF]'
                                   }`}
                                 >
                                   {grant.status}
                                 </span>
-                                <span className="text-[10px] font-mono text-[#6B607C]">
+                                <span className="text-[10px] font-mono text-[#6B607C] dark:text-[#A79BBF]">
                                   {grant.source.replace('_', ' ')}
                                 </span>
                               </div>
-                              <div className="text-xs font-semibold text-[#6D28D9] truncate">
+                              <div className="text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD] truncate">
                                 {grant.contentTitle || grant.contentId}{' '}
-                                <span className="font-mono text-[11px] text-[#6B607C]">({grant.contentId})</span>
+                                <span className="font-mono text-[11px] text-[#6B607C] dark:text-[#A79BBF]">({grant.contentId})</span>
                               </div>
-                              <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] font-mono truncate">
                                 {grant.userEmail || grant.userId} · Updated{' '}
                                 <span suppressHydrationWarning>
                                   {new Date(grant.updatedAt).toLocaleDateString()}
@@ -1986,8 +2011,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               disabled={isBusy}
                               className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
                                 grant.status === 'active'
-                                  ? 'bg-rose-50 hover:bg-rose-100 text-[#E11D48]'
-                                  : 'bg-[#ECFDF5] hover:bg-emerald-100 text-[#059669]'
+                                  ? 'bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#E11D48] dark:text-[#FDA4AF]'
+                                  : 'bg-[#ECFDF5] dark:bg-[#064E3B]/45 hover:bg-emerald-100 dark:hover:bg-[#064E3B]/70 text-[#059669] dark:text-[#6EE7B7]'
                               }`}
                             >
                               {grant.status === 'active' ? (
@@ -2015,10 +2040,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Pay Later Access Queue
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Approving or declining atomically syncs the user&apos;s Firestore access grant.
                       </p>
                     </div>
@@ -2030,7 +2055,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
                             requestFilter === st
                               ? 'bg-[#6D28D9] text-white'
-                              : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
+                              : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF]'
                           }`}
                         >
                           {st}
@@ -2039,29 +2064,29 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredRequests.map((req) => (
-                      <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                      <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                         <div className="space-y-0.5 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-display font-bold text-sm text-[#1E162B]">{req.userName}</span>
+                            <span className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">{req.userName}</span>
                             <span
                               className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
                                 req.status === 'approved'
-                                  ? 'bg-[#D1FAE5] text-[#047857]'
+                                  ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                                   : req.status === 'declined'
-                                  ? 'bg-[#FFE4E6] text-[#BE123C]'
-                                  : 'bg-[#FEF3C7] text-[#B45309]'
+                                  ? 'bg-[#FFE4E6] dark:bg-[#881337]/45 text-[#BE123C] dark:text-[#FDA4AF]'
+                                  : 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
                               }`}
                             >
                               {req.status}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#6B607C] font-mono truncate">
+                          <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] font-mono truncate">
                             {req.userEmail} · {req.contentTitle} ({req.contentId})
                           </div>
                           {req.message && (
-                            <p className="text-xs text-[#1E162B] italic line-clamp-1">&ldquo;{req.message}&rdquo;</p>
+                            <p className="text-xs text-[#1E162B] dark:text-[#F4F1FA] italic line-clamp-1">&ldquo;{req.message}&rdquo;</p>
                           )}
                         </div>
 
@@ -2071,7 +2096,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             setReviewNotes(req.reviewNotes || '');
                             setIsReviewModalOpen(true);
                           }}
-                          className="px-4 py-2 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#5B21B6] font-bold rounded-xl text-xs shrink-0 self-start sm:self-center cursor-pointer"
+                          className="px-4 py-2 bg-[#EDE9FE] dark:bg-[#2E1F5E] hover:bg-[#DDD6FE] dark:hover:bg-[#3B2978] text-[#5B21B6] dark:text-[#C4B5FD] font-bold rounded-xl text-xs shrink-0 self-start sm:self-center cursor-pointer"
                         >
                           {req.status === 'approved' ? 'Manage / Revoke' : 'Review'}
                         </button>
@@ -2086,10 +2111,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Payment Records
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Verified receipts, gateway references, and manual reconciliation.
                       </p>
                     </div>
@@ -2102,7 +2127,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
                               paymentFilter === st
                                 ? 'bg-[#6D28D9] text-white'
-                                : 'bg-white border border-[#E4DFEF] text-[#6B607C]'
+                                : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF]'
                             }`}
                           >
                             {st}
@@ -2126,10 +2151,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-[#FAF9FD] border-b border-[#E4DFEF] text-[#6B607C] font-bold">
+                        <thead className="bg-[#FAF9FD] dark:bg-[#120F1D] border-b border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] font-bold">
                           <tr>
                             <th className="py-3 px-4">Student</th>
                             <th className="py-3 px-3">Ref</th>
@@ -2139,33 +2164,33 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             <th className="py-3 px-4 text-right">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#F0EDF8]">
+                        <tbody className="divide-y divide-[#F0EDF8] dark:divide-[#26203B]">
                           {filteredPayments.map((p) => {
                             const isBusy = busyPaymentId === p.id;
                             return (
-                              <tr key={p.id} className="hover:bg-[#FAF9FD]">
+                              <tr key={p.id} className="hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                                 <td className="py-3 px-4">
-                                  <div className="font-bold text-[#1E162B]">{p.userName}</div>
-                                  <div className="text-[11px] text-[#6B607C]">{p.userEmail}</div>
+                                  <div className="font-bold text-[#1E162B] dark:text-[#F4F1FA]">{p.userName}</div>
+                                  <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">{p.userEmail}</div>
                                 </td>
-                                <td className="py-3 px-3 font-mono text-[#6B607C]">{p.providerRef}</td>
-                                <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#1E162B]">
+                                <td className="py-3 px-3 font-mono text-[#6B607C] dark:text-[#A79BBF]">{p.providerRef}</td>
+                                <td className="py-3 px-3 font-bold font-mono tabular-nums text-[#1E162B] dark:text-[#F4F1FA]">
                                   {p.currency} {p.amount.toFixed(2)}
                                 </td>
                                 <td className="py-3 px-3">
                                   <span
                                     className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase ${
                                       p.status === 'verified'
-                                        ? 'bg-[#D1FAE5] text-[#047857]'
+                                        ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
                                         : p.status === 'failed'
-                                        ? 'bg-[#FFE4E6] text-[#BE123C]'
-                                        : 'bg-[#FEF3C7] text-[#B45309]'
+                                        ? 'bg-[#FFE4E6] dark:bg-[#881337]/45 text-[#BE123C] dark:text-[#FDA4AF]'
+                                        : 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
                                     }`}
                                   >
                                     {p.status}
                                   </span>
                                 </td>
-                                <td suppressHydrationWarning className="py-3 px-3 font-mono text-[#6B607C]">
+                                <td suppressHydrationWarning className="py-3 px-3 font-mono text-[#6B607C] dark:text-[#A79BBF]">
                                   {new Date(p.createdAt).toLocaleDateString()}
                                 </td>
                                 <td className="py-3 px-4 text-right">
@@ -2174,20 +2199,20 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                       <button
                                         onClick={() => handlePaymentAction(p, 'verified')}
                                         disabled={isBusy}
-                                        className="px-2.5 py-1 rounded-lg bg-[#D1FAE5] hover:bg-emerald-200 text-[#047857] font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                                        className="px-2.5 py-1 rounded-lg bg-[#D1FAE5] dark:bg-[#064E3B]/45 hover:bg-emerald-200 dark:hover:bg-[#064E3B]/70 text-[#047857] dark:text-[#6EE7B7] font-bold text-[11px] cursor-pointer disabled:opacity-50"
                                       >
                                         {isBusy ? '...' : 'Verify'}
                                       </button>
                                       <button
                                         onClick={() => handlePaymentAction(p, 'failed')}
                                         disabled={isBusy}
-                                        className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-[#BE123C] font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                                        className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#BE123C] dark:text-[#FDA4AF] font-bold text-[11px] cursor-pointer disabled:opacity-50"
                                       >
                                         Fail
                                       </button>
                                     </div>
                                   ) : (
-                                    <span className="text-[11px] text-[#6B607C] capitalize">{p.provider.replace('_', ' ')}</span>
+                                    <span className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] capitalize">{p.provider.replace('_', ' ')}</span>
                                   )}
                                 </td>
                               </tr>
@@ -2205,22 +2230,22 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         User Accounts
                       </h2>
-                      <p className="text-xs text-[#6B607C]">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                         Create, update, suspend, and assign roles across registered user profiles.
                       </p>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <div className="relative sm:w-56">
-                        <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={searchUser}
                           onChange={(e) => setSearchUser(e.target.value)}
                           placeholder="Search name or email..."
-                          className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#E4DFEF] rounded-xl text-xs"
+                          className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF]"
                         />
                       </div>
                       <button
@@ -2233,20 +2258,20 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredUsers.map((u) => {
                       const isSelf = u.id === currentUser?.id;
                       const isBusy = busyUserId === u.id;
                       return (
-                        <div key={u.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div key={u.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                           <div className="min-w-0">
-                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                            <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                               {u.displayName}{' '}
-                              {isSelf && <span className="text-[11px] font-semibold text-[#6D28D9]">(You)</span>}
+                              {isSelf && <span className="text-[11px] font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">(You)</span>}
                             </div>
-                            <div className="text-[11px] text-[#6B607C] truncate">
+                            <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
                               {u.email} · <span className="capitalize font-semibold">{u.role.replace('_', ' ')}</span> ·{' '}
-                              <span className={u.status === 'active' ? 'text-[#059669] font-bold' : 'text-[#E11D48] font-bold'}>
+                              <span className={u.status === 'active' ? 'text-[#059669] dark:text-[#6EE7B7] font-bold' : 'text-[#E11D48] dark:text-[#FDA4AF] font-bold'}>
                                 {u.status}
                               </span>
                             </div>
@@ -2258,7 +2283,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                 disabled={isBusy}
                                 onChange={(e) => handleUpdateUserRole(u, e.target.value as Role)}
                                 aria-label={`Role for ${u.displayName}`}
-                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] text-[#1E162B] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9] disabled:opacity-50"
+                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA] disabled:opacity-50"
                               >
                                 <option value="student">Student</option>
                                 <option value="content_manager">Content Manager</option>
@@ -2269,7 +2294,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               <button
                                 onClick={() => openEditUserModal(u)}
                                 disabled={isBusy}
-                                className="px-3 py-1.5 rounded-xl bg-white border border-[#E4DFEF] hover:border-[#6D28D9] text-[#1E162B] font-bold text-xs cursor-pointer disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] font-bold text-xs cursor-pointer disabled:opacity-50"
                               >
                                 Edit
                               </button>
@@ -2278,8 +2303,8 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                                 disabled={isBusy}
                                 className={`px-3 py-1.5 rounded-xl font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
                                   u.status === 'active'
-                                    ? 'bg-rose-50 hover:bg-rose-100 text-[#E11D48]'
-                                    : 'bg-[#ECFDF5] hover:bg-emerald-100 text-[#059669]'
+                                    ? 'bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#E11D48] dark:text-[#FDA4AF]'
+                                    : 'bg-[#ECFDF5] dark:bg-[#064E3B]/45 hover:bg-emerald-100 dark:hover:bg-[#064E3B]/70 text-[#059669] dark:text-[#6EE7B7]'
                                 }`}
                               >
                                 {isBusy ? '...' : u.status === 'active' ? 'Suspend' : 'Activate'}
@@ -2298,10 +2323,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Staff Team
                       </h2>
-                      <p className="text-xs text-[#6B607C]">Invite educators, support, and payment managers.</p>
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">Invite educators, support, and payment managers.</p>
                     </div>
                     <button
                       onClick={() => setIsStaffModalOpen(true)}
@@ -2312,14 +2337,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </button>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {staff.map((inv) => {
                       const isBusy = revokingInviteId === inv.id;
                       return (
-                        <div key={inv.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD]">
+                        <div key={inv.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                           <div className="min-w-0">
-                            <div className="font-display font-bold text-sm text-[#1E162B] truncate">{inv.email}</div>
-                            <div className="text-[11px] text-[#6B607C] capitalize">
+                            <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">{inv.email}</div>
+                            <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] capitalize">
                               {inv.role.replace('_', ' ')} · {inv.status}
                             </div>
                           </div>
@@ -2327,7 +2352,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             <button
                               onClick={() => handleRevokeStaff(inv)}
                               disabled={isBusy}
-                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#E11D48] font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#E11D48] dark:text-[#FDA4AF] font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50"
                             >
                               {isBusy ? 'Revoking...' : 'Revoke'}
                             </button>
@@ -2343,37 +2368,50 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               {activeSection === 'settings' && isOwner && (
                 <div className="space-y-4">
                   <div>
-                    <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                    <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                       Application Settings
                     </h2>
-                    <p className="text-xs text-[#6B607C]">
+                    <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
                       Global school configuration stored in Firestore (`/appSettings/global`) and synced live to learners.
                     </p>
                   </div>
 
+                  {/* Personal Console Theme Switcher */}
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
+                        Console Appearance
+                      </div>
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
+                        Switch between Light, Dark, or System appearance across your account.
+                      </p>
+                    </div>
+                    <ThemeToggle variant="segmented" className="w-full sm:w-56 shrink-0" />
+                  </div>
+
                   <form
                     onSubmit={handleSaveSettings}
-                    className="bg-white rounded-3xl border border-[#E4DFEF] p-5 sm:p-6 space-y-4 text-xs"
+                    className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 space-y-4 text-xs"
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block font-bold text-[#1E162B] mb-1">School Name</label>
+                        <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">School Name</label>
                         <input
                           type="text"
                           value={settingsForm.schoolName}
                           onChange={(e) => setSettingsForm({ ...settingsForm, schoolName: e.target.value })}
-                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                          className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                           required
                         />
                       </div>
 
                       <div>
-                        <label className="block font-bold text-[#1E162B] mb-1">Support Email</label>
+                        <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Support Email</label>
                         <input
                           type="email"
                           value={settingsForm.supportEmail}
                           onChange={(e) => setSettingsForm({ ...settingsForm, supportEmail: e.target.value })}
-                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                          className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                           required
                         />
                       </div>
@@ -2381,11 +2419,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block font-bold text-[#1E162B] mb-1">Default Currency</label>
+                        <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Default Currency</label>
                         <select
                           value={settingsForm.defaultCurrency}
                           onChange={(e) => setSettingsForm({ ...settingsForm, defaultCurrency: e.target.value })}
-                          className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                          className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-semibold"
                         >
                           <option value="USD">USD ($)</option>
                           <option value="NGN">NGN (₦)</option>
@@ -2395,18 +2433,18 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       </div>
 
                       <div>
-                        <label className="block font-bold text-[#1E162B] mb-1">Announcement Banner (Optional)</label>
+                        <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Announcement Banner (Optional)</label>
                         <input
                           type="text"
                           value={settingsForm.announcementBanner || ''}
                           onChange={(e) => setSettingsForm({ ...settingsForm, announcementBanner: e.target.value })}
                           placeholder="e.g. Second Term assessments open next Monday"
-                          className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                          className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 pt-2 border-t border-[#F0EDF8]">
+                    <div className="space-y-2.5 pt-2 border-t border-[#F0EDF8] dark:border-[#26203B]">
                       <label className="flex items-center gap-2.5 cursor-pointer">
                         <input
                           type="checkbox"
@@ -2414,9 +2452,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           onChange={(e) =>
                             setSettingsForm({ ...settingsForm, allowPayLaterRequests: e.target.checked })
                           }
-                          className="rounded text-[#6D28D9]"
+                          className="rounded border-[#E4DFEF] dark:border-[#3D325B] text-[#6D28D9]"
                         />
-                        <span className="font-semibold text-[#1E162B]">
+                        <span className="font-semibold text-[#1E162B] dark:text-[#F4F1FA]">
                           Allow Students to Submit Pay Later Access Requests
                         </span>
                       </label>
@@ -2431,16 +2469,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               requireAuthForFreePreviews: e.target.checked,
                             })
                           }
-                          className="rounded text-[#6D28D9]"
+                          className="rounded border-[#E4DFEF] dark:border-[#3D325B] text-[#6D28D9]"
                         />
-                        <span className="font-semibold text-[#1E162B]">
+                        <span className="font-semibold text-[#1E162B] dark:text-[#F4F1FA]">
                           Encourage Student Sign-In for Free Preview Modules
                         </span>
                       </label>
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-[#F0EDF8]">
-                      <span suppressHydrationWarning className="text-[11px] text-[#6B607C] font-mono">
+                    <div className="flex items-center justify-between pt-3 border-t border-[#F0EDF8] dark:border-[#26203B]">
+                      <span suppressHydrationWarning className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] font-mono">
                         Last updated: {new Date(appSettings.updatedAt || DEFAULT_APP_SETTINGS.updatedAt).toLocaleString()}
                       </span>
                       <button
@@ -2461,36 +2499,36 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 <div className="space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B]">
+                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                         Audit Activity Logs
                       </h2>
-                      <p className="text-xs text-[#6B607C]">Immutable chronological log of admin actions and permissions.</p>
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">Immutable chronological log of admin actions and permissions.</p>
                     </div>
                     <div className="relative sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         value={searchLog}
                         onChange={(e) => setSearchLog(e.target.value)}
                         placeholder="Search logs..."
-                        className="w-full pl-9 pr-3 py-2 bg-white border border-[#E4DFEF] rounded-xl text-xs"
+                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF]"
                       />
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden text-xs">
+                  <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
                     {filteredLogs.map((log) => (
-                      <div key={log.id} className="p-3.5 sm:p-4 space-y-1 hover:bg-[#FAF9FD]">
+                      <div key={log.id} className="p-3.5 sm:p-4 space-y-1 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-display font-bold text-sm text-[#1E162B]">
+                          <span className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
                             {log.actorName}{' '}
-                            <span className="text-[11px] font-mono text-[#6D28D9]">· {log.actionType}</span>
+                            <span className="text-[11px] font-mono text-[#6D28D9] dark:text-[#C4B5FD]">· {log.actionType}</span>
                           </span>
-                          <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] shrink-0">
+                          <span suppressHydrationWarning className="text-[11px] font-mono text-[#6B607C] dark:text-[#A79BBF] shrink-0">
                             {new Date(log.timestamp).toLocaleDateString()}
                           </span>
                         </div>
-                        <div className="text-xs text-[#6B607C]">{log.details}</div>
+                        <div className="text-xs text-[#6B607C] dark:text-[#A79BBF]">{log.details}</div>
                       </div>
                     ))}
                   </div>
@@ -2502,7 +2540,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       </div>
 
       {/* 3. Mobile Persistent Bottom Navigation Dock */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E4DFEF] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] select-none">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#171324]/95 backdrop-blur-md border-t border-[#E4DFEF] dark:border-[#2E2646] px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] select-none">
         <div className="grid grid-cols-5 gap-1 max-w-md mx-auto">
           {mobilePrimaryItems.map((item) => {
             const Icon = item.icon;
@@ -2515,14 +2553,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               >
                 <div
                   className={`px-2.5 py-1 rounded-xl transition-colors ${
-                    isActive ? 'bg-[#EDE9FE]' : 'bg-transparent'
+                    isActive ? 'bg-[#EDE9FE] dark:bg-[#2E1F5E]' : 'bg-transparent'
                   }`}
                 >
-                  <Icon className={`w-5 h-5 ${isActive ? item.accent : 'text-[#6B607C]'}`} />
+                  <Icon className={`w-5 h-5 ${isActive ? item.accent : 'text-[#6B607C] dark:text-[#A79BBF]'}`} />
                 </div>
                 <span
                   className={`text-[10px] mt-0.5 font-bold truncate max-w-full ${
-                    isActive ? 'text-[#1E162B]' : 'text-[#6B607C]'
+                    isActive ? 'text-[#1E162B] dark:text-[#F4F1FA]' : 'text-[#6B607C] dark:text-[#A79BBF]'
                   }`}
                 >
                   {item.id === 'good_manners'
@@ -2550,9 +2588,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             className="flex flex-col items-center justify-center py-1 min-h-[48px] rounded-xl transition-transform active:scale-95 cursor-pointer"
           >
             <div className="px-2.5 py-1 rounded-xl">
-              <MoreHorizontal className="w-5 h-5 text-[#6B607C]" />
+              <MoreHorizontal className="w-5 h-5 text-[#6B607C] dark:text-[#A79BBF]" />
             </div>
-            <span className="text-[10px] mt-0.5 font-bold text-[#6B607C]">More</span>
+            <span className="text-[10px] mt-0.5 font-bold text-[#6B607C] dark:text-[#A79BBF]">More</span>
           </button>
         </div>
       </nav>
@@ -2560,21 +2598,21 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* Mobile "More" Admin Sections Sheet */}
       {isMobileMoreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs"
+          className="md:hidden fixed inset-0 z-50 flex items-end bg-black/50 dark:bg-black/70 backdrop-blur-xs"
           onClick={() => setIsMobileMoreOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full bg-white rounded-t-3xl border-t-2 border-[#E4DFEF] p-5 space-y-4 max-h-[80dvh] overflow-y-auto"
+            className="w-full bg-white dark:bg-[#171324] rounded-t-3xl border-t-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 space-y-4 max-h-[80dvh] overflow-y-auto"
           >
-            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full mx-auto" />
+            <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full mx-auto" />
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
                 More Admin Tools
               </h3>
               <button
                 onClick={() => setIsMobileMoreOpen(false)}
-                className="w-8 h-8 rounded-xl bg-[#F6F4FB] flex items-center justify-center text-[#6B607C]"
+                className="w-8 h-8 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2591,7 +2629,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-2.5 text-xs font-bold cursor-pointer ${
                       isActive
                         ? item.activeClass
-                        : 'bg-[#F6F4FB] border-[#E4DFEF] text-[#1E162B]'
+                        : 'bg-[#F6F4FB] dark:bg-[#221C36] border-[#E4DFEF] dark:border-[#2E2646] text-[#1E162B] dark:text-[#F4F1FA]'
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${item.accent}`} />
@@ -2601,9 +2639,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               })}
             </div>
 
+            <ThemeToggle variant="segmented" />
+
             <Link
               href="/"
-              className="w-full py-3 bg-[#1E162B] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[#1E162B] dark:bg-[#6D28D9] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Return to Student App</span>
@@ -2615,20 +2655,20 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Grant Content Access to User */}
       {isGrantModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isSavingGrant && setIsGrantModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
                 Grant Content Access
               </h3>
               <button
                 onClick={() => !isSavingGrant && setIsGrantModalOpen(false)}
-                className="w-8 h-8 rounded-xl hover:bg-[#F6F4FB] flex items-center justify-center text-[#6B607C] cursor-pointer"
+                className="w-8 h-8 rounded-xl hover:bg-[#F6F4FB] dark:hover:bg-[#221C36] flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2636,11 +2676,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
             <form onSubmit={handleSubmitGrantAccess} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Student / User Account</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Student / User Account</label>
                 <select
                   value={grantUserId}
                   onChange={(e) => setGrantUserId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                   required
                 >
                   <option value="">Select a user...</option>
@@ -2653,13 +2693,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                   Target Module (Good Manners / Video / Course)
                 </label>
                 <select
                   value={grantContentId}
                   onChange={(e) => setGrantContentId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                   required
                 >
                   <option value="">Select content item...</option>
@@ -2672,13 +2712,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Admin Note (Optional)</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Admin Note (Optional)</label>
                 <input
                   type="text"
                   value={grantNotes}
                   onChange={(e) => setGrantNotes(e.target.value)}
                   placeholder="e.g. Approved fee waiver or bank transfer verified"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                 />
               </div>
 
@@ -2687,7 +2727,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   type="button"
                   disabled={isSavingGrant}
                   onClick={() => setIsGrantModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2708,67 +2748,67 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Content Editor */}
       {isContentModalOpen && editingItem && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isSavingContent && setIsContentModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] max-h-[92dvh] flex flex-col overflow-hidden"
+            className="w-full max-w-lg bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] max-h-[92dvh] flex flex-col overflow-hidden"
           >
-            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-              <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+            <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
             </div>
 
-            <div className="px-5 py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] flex items-center justify-between">
-              <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+            <div className="px-5 py-3.5 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D] flex items-center justify-between">
+              <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
                 {editingItem.id ? 'Edit Catalog Item' : 'Create Catalog Item'}
               </h3>
               <button
                 onClick={() => !isSavingContent && setIsContentModalOpen(false)}
-                className="w-8 h-8 rounded-xl hover:bg-[#F0EDF8] flex items-center justify-center text-[#6B607C] cursor-pointer"
+                className="w-8 h-8 rounded-xl hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveContent} className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+            <form onSubmit={handleSaveContent} className="p-5 space-y-4 text-xs overflow-y-auto flex-1 text-[#1E162B] dark:text-[#F4F1FA]">
               {contentModalError && (
-                <div className="p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 rounded-xl font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0" />
+                <div className="p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-[#FDA4AF] rounded-xl font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF] shrink-0" />
                   <span>{contentModalError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Title</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Title</label>
                 <input
                   type="text"
                   value={editingItem.title || ''}
                   onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
                   placeholder="e.g. Master Common Vowels"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Description</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Description</label>
                 <textarea
                   rows={2}
                   value={editingItem.description || ''}
                   onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
                   placeholder="Summary of what the learner will gain..."
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Category</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Category</label>
                   <select
                     value={editingItem.category || 'video_lesson'}
                     onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value as ContentCategory })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="video_lesson">Video Lesson</option>
                     <option value="good_manners">Good Manners</option>
@@ -2777,11 +2817,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Level</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Level</label>
                   <select
                     value={editingItem.level || 'Beginner'}
                     onChange={(e) => setEditingItem({ ...editingItem, level: e.target.value as LearningLevel })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="Beginner">Beginner</option>
                     <option value="Intermediate">Intermediate</option>
@@ -2792,7 +2832,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
               {/* YouTube or MP4 Video URL */}
               <div className="space-y-2">
-                <label className="block font-bold text-[#1E162B]">
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA]">
                   YouTube Link or Video URL (Optional)
                 </label>
                 <input
@@ -2800,10 +2840,10 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   value={editingItem.mediaUrl || ''}
                   onChange={(e) => setEditingItem({ ...editingItem, mediaUrl: e.target.value })}
                   placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                 />
                 {editingItem.mediaUrl && editingItem.mediaUrl.trim() !== '' && (
-                  <div className="p-2.5 rounded-xl bg-[#F6F4FB] border border-[#E4DFEF] flex items-center gap-2.5">
+                  <div className="p-2.5 rounded-xl bg-[#F6F4FB] dark:bg-[#1F1A30] border border-[#E4DFEF] dark:border-[#2E2646] flex items-center gap-2.5">
                     {parsedContentMediaSource.type === 'youtube' && parsedContentMediaSource.thumbnailUrl && (
                       <div className="relative w-14 h-9 rounded-lg overflow-hidden shrink-0">
                         <Image
@@ -2817,17 +2857,17 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     )}
                     <div className="min-w-0 text-[11px]">
                       {parsedContentMediaSource.type === 'youtube' ? (
-                        <span className="font-bold text-[#059669] inline-flex items-center gap-1">
-                          <Youtube className="w-3.5 h-3.5 text-[#E11D48]" />
+                        <span className="font-bold text-[#059669] dark:text-[#6EE7B7] inline-flex items-center gap-1">
+                          <Youtube className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FDA4AF]" />
                           YouTube Video Detected ({parsedContentMediaSource.videoId})
                         </span>
                       ) : parsedContentMediaSource.type === 'direct' ? (
-                        <span className="font-bold text-[#0284C7] inline-flex items-center gap-1">
+                        <span className="font-bold text-[#0284C7] dark:text-[#7DD3FC] inline-flex items-center gap-1">
                           <Video className="w-3.5 h-3.5" />
                           Direct Video Stream Detected
                         </span>
                       ) : (
-                        <span className="font-semibold text-amber-700">
+                        <span className="font-semibold text-amber-700 dark:text-[#FCD34D]">
                           Paste a full YouTube URL or MP4 link
                         </span>
                       )}
@@ -2837,36 +2877,36 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </div>
 
               {editingItem.category === 'good_manners' && (
-                <div className="p-3.5 bg-[#FFF1F2]/60 rounded-2xl border border-[#FDA4AF]/60 space-y-3">
-                  <div className="font-bold text-[#BE123C]">Good Manners Practice & Reflection (Protected)</div>
+                <div className="p-3.5 bg-[#FFF1F2]/60 dark:bg-[#881337]/20 rounded-2xl border border-[#FDA4AF]/60 dark:border-rose-500/30 space-y-3">
+                  <div className="font-bold text-[#BE123C] dark:text-[#FDA4AF]">Good Manners Practice & Reflection (Protected)</div>
                   <div>
-                    <label className="block font-semibold text-[#1E162B] mb-1">Polite Behavior Example</label>
+                    <label className="block font-semibold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Polite Behavior Example</label>
                     <input
                       type="text"
                       value={goodExampleDraft}
                       onChange={(e) => setGoodExampleDraft(e.target.value)}
                       placeholder="e.g. Saying 'Excuse me, may I pass?' calmly"
-                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                      className="w-full px-3 py-2 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#1E162B] mb-1">Behavior to Avoid</label>
+                    <label className="block font-semibold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Behavior to Avoid</label>
                     <input
                       type="text"
                       value={avoidExampleDraft}
                       onChange={(e) => setAvoidExampleDraft(e.target.value)}
                       placeholder="e.g. Pushing past someone without speaking"
-                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                      className="w-full px-3 py-2 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-[#1E162B] mb-1">Personal Reflection Question</label>
+                    <label className="block font-semibold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Personal Reflection Question</label>
                     <input
                       type="text"
                       value={reflectionPromptDraft}
                       onChange={(e) => setReflectionPromptDraft(e.target.value)}
                       placeholder="e.g. How did politeness help you today?"
-                      className="w-full px-3 py-2 bg-white border border-[#E4DFEF] rounded-xl"
+                      className="w-full px-3 py-2 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                     />
                   </div>
                 </div>
@@ -2874,56 +2914,56 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Topic</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Topic</label>
                   <input
                     type="text"
                     value={editingItem.topic || ''}
                     onChange={(e) => setEditingItem({ ...editingItem, topic: e.target.value })}
                     placeholder="e.g. Phonics, Etiquette"
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Duration (Mins)</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Duration (Mins)</label>
                   <input
                     type="number"
                     min="1"
                     value={editingItem.durationMinutes || 8}
                     onChange={(e) => setEditingItem({ ...editingItem, durationMinutes: Number(e.target.value) })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-mono text-[#1E162B] dark:text-[#F4F1FA]"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-5 pt-1">
-                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#1E162B] dark:text-[#F4F1FA]">
                   <input
                     type="checkbox"
                     checked={editingItem.isPremium || false}
                     onChange={(e) => setEditingItem({ ...editingItem, isPremium: e.target.checked })}
-                    className="rounded text-[#6D28D9]"
+                    className="rounded text-[#6D28D9] dark:accent-[#8B5CF6]"
                   />
                   <span>Premium Access</span>
                 </label>
 
-                <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#1E162B] dark:text-[#F4F1FA]">
                   <input
                     type="checkbox"
                     checked={editingItem.published ?? true}
                     onChange={(e) => setEditingItem({ ...editingItem, published: e.target.checked })}
-                    className="rounded text-[#6D28D9]"
+                    className="rounded text-[#6D28D9] dark:accent-[#8B5CF6]"
                   />
                   <span>Published</span>
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-4 border-t border-[#F0EDF8]">
+              <div className="flex justify-end gap-2 pt-4 border-t border-[#F0EDF8] dark:border-[#2E2646]">
                 <button
                   type="button"
                   disabled={isSavingContent}
                   onClick={() => setIsContentModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] rounded-xl text-[#1E162B] font-bold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-bold hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -2944,18 +2984,18 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Review Access Request */}
       {isReviewModalOpen && reviewingRequest && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isReviewingRequest && setIsReviewModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
-            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Review Access Request
             </h3>
 
-            <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs space-y-1">
+            <div className="p-3.5 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] text-xs text-[#1E162B] dark:text-[#F4F1FA] space-y-1">
               <div><strong>Student:</strong> {reviewingRequest.userName} ({reviewingRequest.userEmail})</div>
               <div><strong>Content:</strong> {reviewingRequest.contentTitle} ({reviewingRequest.contentId})</div>
               <div><strong>Current Status:</strong> <span className="uppercase font-bold">{reviewingRequest.status}</span></div>
@@ -2963,13 +3003,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#1E162B] mb-1">Review Notes</label>
+              <label className="block text-xs font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Review Notes</label>
               <textarea
                 rows={2}
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
                 placeholder="Reason or verification note..."
-                className="w-full text-xs p-2.5 border border-[#E4DFEF] rounded-xl"
+                className="w-full text-xs p-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
               />
             </div>
 
@@ -2978,7 +3018,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isReviewingRequest}
                 onClick={() => setIsReviewModalOpen(false)}
-                className="px-3.5 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -3006,49 +3046,49 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Create / Edit User */}
       {isUserModalOpen && isOwner && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isSavingUser && setIsUserModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
-            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               {editingUser ? 'Edit User Profile' : 'Create User Profile'}
             </h3>
 
             <form onSubmit={handleSaveUserModal} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Full Name</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Full Name</label>
                 <input
                   type="text"
                   value={userForm.displayName}
                   onChange={(e) => setUserForm({ ...userForm, displayName: e.target.value })}
                   placeholder="Amina Bello"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Email</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Email</label>
                 <input
                   type="email"
                   value={userForm.email}
                   onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
                   placeholder="student@example.com"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Role</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Role</label>
                   <select
                     value={userForm.role}
                     onChange={(e) => setUserForm({ ...userForm, role: e.target.value as Role })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="student">Student</option>
                     <option value="content_manager">Content Manager</option>
@@ -3058,13 +3098,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Status</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Status</label>
                   <select
                     value={userForm.status}
                     onChange={(e) =>
                       setUserForm({ ...userForm, status: e.target.value as 'active' | 'suspended' })
                     }
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                    className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="active">Active</option>
                     <option value="suspended">Suspended</option>
@@ -3073,13 +3113,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Learning Level</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Learning Level</label>
                 <select
                   value={userForm.learningLevel}
                   onChange={(e) =>
                     setUserForm({ ...userForm, learningLevel: e.target.value as LearningLevel })
                   }
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                 >
                   <option value="Beginner">Beginner</option>
                   <option value="Intermediate">Intermediate</option>
@@ -3092,7 +3132,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   type="button"
                   disabled={isSavingUser}
                   onClick={() => setIsUserModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -3112,24 +3152,24 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Record Payment */}
       {isPaymentModalOpen && isFinance && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isRecordingPayment && setIsPaymentModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
-            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Record Student Payment
             </h3>
 
             <form onSubmit={handleRecordPayment} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Student</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Student</label>
                 <select
                   value={paymentForm.userId}
                   onChange={(e) => setPaymentForm({ ...paymentForm, userId: e.target.value })}
-                  className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl font-semibold"
+                  className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                   required
                 >
                   <option value="">Select student...</option>
@@ -3143,7 +3183,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Provider</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Provider</label>
                   <select
                     value={paymentForm.provider}
                     onChange={(e) =>
@@ -3152,7 +3192,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         provider: e.target.value as PaymentRecord['provider'],
                       })
                     }
-                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl"
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="bank_transfer">Bank Transfer</option>
                     <option value="card">Card</option>
@@ -3161,7 +3201,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Status</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Status</label>
                   <select
                     value={paymentForm.status}
                     onChange={(e) =>
@@ -3170,7 +3210,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         status: e.target.value as PaymentRecord['status'],
                       })
                     }
-                    className="w-full px-3 py-2.5 bg-[#F6F4FB] border border-[#E4DFEF] rounded-xl"
+                    className="w-full px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA]"
                   >
                     <option value="verified">Verified</option>
                     <option value="pending">Pending</option>
@@ -3181,37 +3221,37 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Amount</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Amount</label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={paymentForm.amount}
                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-mono text-[#1E162B] dark:text-[#F4F1FA]"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#1E162B] mb-1">Currency</label>
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Currency</label>
                   <input
                     type="text"
                     value={paymentForm.currency}
                     onChange={(e) => setPaymentForm({ ...paymentForm, currency: e.target.value })}
-                    className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono uppercase"
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-mono uppercase text-[#1E162B] dark:text-[#F4F1FA]"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Provider Reference</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Provider Reference</label>
                 <input
                   type="text"
                   value={paymentForm.providerRef}
                   onChange={(e) => setPaymentForm({ ...paymentForm, providerRef: e.target.value })}
                   placeholder="TRF-90211-GSP"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl font-mono"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-mono text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   required
                 />
               </div>
@@ -3221,7 +3261,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   type="button"
                   disabled={isRecordingPayment}
                   onClick={() => setIsPaymentModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl font-bold text-[#6B607C] cursor-pointer"
+                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -3241,32 +3281,32 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Invite Staff */}
       {isStaffModalOpen && isOwner && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isSendingInvite && setIsStaffModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
-            <h3 className="font-display font-extrabold text-base text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Invite Staff Member
             </h3>
 
             <form onSubmit={handleSendInvite} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Staff Email</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Staff Email</label>
                 <input
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="colleague@gspeak.edu"
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#1E162B] mb-1">Role</label>
+                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Role</label>
                 <select
                   value={inviteRole}
                   onChange={(e) =>
@@ -3274,7 +3314,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                       e.target.value as 'content_manager' | 'customer_support' | 'payment_manager'
                     )
                   }
-                  className="w-full px-3 py-2.5 border border-[#E4DFEF] rounded-xl bg-[#F6F4FB]"
+                  className="w-full px-3 py-2.5 border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA]"
                 >
                   <option value="content_manager">Content Manager</option>
                   <option value="customer_support">Customer Support Staff</option>
@@ -3287,7 +3327,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   type="button"
                   disabled={isSendingInvite}
                   onClick={() => setIsStaffModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -3307,27 +3347,27 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
       {/* MODAL: Delete Content Item Confirmation */}
       {deletingContentItem && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 dark:bg-black/75 backdrop-blur-xs"
           onClick={() => !isDeletingContent && setDeletingContentItem(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#E11D48] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-[#881337]/40 text-[#E11D48] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-display font-bold text-base text-[#1E162B]">Delete Content</h3>
-                <p className="text-xs text-[#6B607C] capitalize">
+                <h3 className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA]">Delete Content</h3>
+                <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] capitalize">
                   {deletingContentItem.category.replace('_', ' ')}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-[#6B607C] leading-relaxed">
-              Permanently delete <strong className="text-[#1E162B]">&ldquo;{deletingContentItem.title}&rdquo;</strong> from the catalog?
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] leading-relaxed">
+              Permanently delete <strong className="text-[#1E162B] dark:text-[#F4F1FA]">&ldquo;{deletingContentItem.title}&rdquo;</strong> from the catalog?
             </p>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -3335,7 +3375,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isDeletingContent}
                 onClick={() => setDeletingContentItem(null)}
-                className="px-4 py-2 bg-[#F6F4FB] rounded-xl text-xs font-bold text-[#6B607C] cursor-pointer"
+                className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
               >
                 Cancel
               </button>

@@ -121,24 +121,24 @@ export default function AuthModal({
           exit={{ opacity: 0, y: 36 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+          className="relative w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden max-h-[92dvh] flex flex-col"
         >
           {/* Mobile Sheet Handle */}
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+            <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
           </div>
 
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4DFEF] bg-[#FAF9FD]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D]">
             <div className="flex items-center gap-3">
               <AppMascot mood="happy" size="sm" />
               <div>
-                <h3 className="font-display font-extrabold text-[#1E162B] text-base leading-tight">
+                <h3 className="font-display font-extrabold text-[#1E162B] dark:text-[#F4F1FA] text-base leading-tight">
                   {mode === 'signin' && 'Welcome Back'}
                   {mode === 'signup' && 'Create Learner Account'}
                   {mode === 'forgot' && 'Reset Password'}
                 </h3>
-                <p className="text-xs font-medium text-[#6B607C] mt-0.5">
+                <p className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] mt-0.5">
                   {mode === 'signin' && 'Sync your XP, streak, and lessons'}
                   {mode === 'signup' && 'Save progress across every device'}
                   {mode === 'forgot' && 'Get a secure reset link via email'}
@@ -147,7 +147,7 @@ export default function AuthModal({
             </div>
             <button
               onClick={onClose}
-              className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -155,7 +155,7 @@ export default function AuthModal({
 
           <div className="p-5 overflow-y-auto">
             {errorMessage && (
-              <div className="mb-4 p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 text-xs font-semibold rounded-2xl">
+              <div className="mb-4 p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 text-xs font-semibold rounded-2xl">
                 {errorMessage}
               </div>
             )}
@@ -163,17 +163,17 @@ export default function AuthModal({
             {mode === 'signin' && (
               <form onSubmit={handleSignIn} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-extrabold text-[#1E162B] mb-1.5">
+                  <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1.5">
                     Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#6B607C] absolute left-3.5 top-3.5" />
+                    <Mail className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] absolute left-3.5 top-3.5" />
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="student@example.com"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                   </div>
@@ -181,31 +181,31 @@ export default function AuthModal({
 
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
-                    <label className="block text-xs font-extrabold text-[#1E162B]">
+                    <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA]">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => setMode('forgot')}
-                      className="text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer"
+                      className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
                   </div>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-[#6B607C] absolute left-3.5 top-3.5" />
+                    <Lock className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] absolute left-3.5 top-3.5" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-3 text-[#6B607C] hover:text-[#1E162B] cursor-pointer"
+                      className="absolute right-3 top-3 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -220,7 +220,7 @@ export default function AuthModal({
                   {isSubmitting ? 'Signing In...' : 'Sign In'}
                 </button>
 
-                <div className="pt-1 text-center text-xs font-medium text-[#6B607C]">
+                <div className="pt-1 text-center text-xs font-medium text-[#6B607C] dark:text-[#A79BBF]">
                   <span>New here? </span>
                   <button
                     type="button"
@@ -228,7 +228,7 @@ export default function AuthModal({
                       setErrorMessage('');
                       setMode('signup');
                     }}
-                    className="font-extrabold text-[#6D28D9] hover:underline cursor-pointer"
+                    className="font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
                   >
                     Create free account
                   </button>
@@ -239,34 +239,34 @@ export default function AuthModal({
             {mode === 'signup' && (
               <form onSubmit={handleSignUp} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-extrabold text-[#1E162B] mb-1">
+                  <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                     Student / Parent Full Name
                   </label>
                   <div className="relative">
-                    <UserIcon className="w-4 h-4 text-[#6B607C] absolute left-3.5 top-3" />
+                    <UserIcon className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] absolute left-3.5 top-3" />
                     <input
                       type="text"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="Amina Bello"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-[#1E162B] mb-1">
+                  <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                     Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-[#6B607C] absolute left-3.5 top-3" />
+                    <Mail className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] absolute left-3.5 top-3" />
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="amina@example.com"
-                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                   </div>
@@ -274,7 +274,7 @@ export default function AuthModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-xs font-extrabold text-[#1E162B] mb-1">
+                    <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                       Password
                     </label>
                     <input
@@ -282,12 +282,12 @@ export default function AuthModal({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Min 6 chars"
-                      className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-extrabold text-[#1E162B] mb-1">
+                    <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
                       Confirm
                     </label>
                     <input
@@ -295,17 +295,17 @@ export default function AuthModal({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Re-type"
-                      className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                       required
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-[#6B607C]">
+                <div className="flex items-center justify-between text-xs text-[#6B607C] dark:text-[#A79BBF]">
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="inline-flex items-center gap-1.5 font-semibold hover:text-[#1E162B] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 font-semibold hover:text-[#1E162B] dark:hover:text-[#F4F1FA] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     <span>{showPassword ? 'Hide Passwords' : 'Show Passwords'}</span>
@@ -318,10 +318,10 @@ export default function AuthModal({
                     id="terms"
                     checked={agreeTerms}
                     onChange={(e) => setAgreeTerms(e.target.checked)}
-                    className="mt-0.5 rounded border-[#E4DFEF] text-[#6D28D9] focus:ring-[#6D28D9]"
+                    className="mt-0.5 rounded border-[#E4DFEF] dark:border-[#3D325B] text-[#6D28D9] focus:ring-[#6D28D9]"
                   />
-                  <label htmlFor="terms" className="text-xs font-medium text-[#6B607C] leading-snug">
-                    I agree to the <span className="font-bold text-[#6D28D9]">Terms of Service</span> and acknowledge student privacy protection.
+                  <label htmlFor="terms" className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] leading-snug">
+                    I agree to the <span className="font-bold text-[#6D28D9] dark:text-[#C4B5FD]">Terms of Service</span> and acknowledge student privacy protection.
                   </label>
                 </div>
 
@@ -333,7 +333,7 @@ export default function AuthModal({
                   {isSubmitting ? 'Creating Account...' : 'Create Account'}
                 </button>
 
-                <div className="text-center text-xs font-medium text-[#6B607C] pt-1">
+                <div className="text-center text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] pt-1">
                   <span>Already have an account? </span>
                   <button
                     type="button"
@@ -341,7 +341,7 @@ export default function AuthModal({
                       setErrorMessage('');
                       setMode('signin');
                     }}
-                    className="font-extrabold text-[#6D28D9] hover:underline cursor-pointer"
+                    className="font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
                   >
                     Sign in
                   </button>
@@ -354,7 +354,7 @@ export default function AuthModal({
                 {!resetSent ? (
                   <form onSubmit={handleForgot} className="space-y-4">
                     <div>
-                      <label className="block text-xs font-extrabold text-[#1E162B] mb-1.5">
+                      <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1.5">
                         Registered Email Address
                       </label>
                       <input
@@ -362,7 +362,7 @@ export default function AuthModal({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9]"
+                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -376,12 +376,12 @@ export default function AuthModal({
                   </form>
                 ) : (
                   <div className="text-center py-4 space-y-3">
-                    <div className="w-12 h-12 bg-[#ECFDF5] text-[#10B981] rounded-2xl flex items-center justify-center mx-auto border-2 border-emerald-200">
+                    <div className="w-12 h-12 bg-[#ECFDF5] dark:bg-[#064E3B]/50 text-[#10B981] dark:text-[#6EE7B7] rounded-2xl flex items-center justify-center mx-auto border-2 border-emerald-200 dark:border-emerald-700/60">
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
-                    <h4 className="font-display font-extrabold text-[#1E162B] text-base">Check Your Inbox</h4>
-                    <p className="text-xs font-medium text-[#6B607C] leading-relaxed">
-                      We dispatched password reset instructions to <strong className="text-[#1E162B]">{email}</strong>.
+                    <h4 className="font-display font-extrabold text-[#1E162B] dark:text-[#F4F1FA] text-base">Check Your Inbox</h4>
+                    <p className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] leading-relaxed">
+                      We dispatched password reset instructions to <strong className="text-[#1E162B] dark:text-[#F4F1FA]">{email}</strong>.
                     </p>
                   </div>
                 )}
@@ -394,7 +394,7 @@ export default function AuthModal({
                       setResetSent(false);
                       setMode('signin');
                     }}
-                    className="text-[#6D28D9] hover:underline font-extrabold cursor-pointer"
+                    className="text-[#6D28D9] dark:text-[#C4B5FD] hover:underline font-extrabold cursor-pointer"
                   >
                     Back to Sign In
                   </button>

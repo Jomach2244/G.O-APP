@@ -5,6 +5,7 @@ import {
   getDocFromServer,
   getDocs,
   setDoc,
+  updateDoc,
   runTransaction,
   writeBatch,
   query,
@@ -29,6 +30,7 @@ import {
   AppSettings,
   Role,
   ContentCategory,
+  ThemePreference,
 } from './types';
 import {
   INITIAL_COURSE_LESSONS,
@@ -297,11 +299,25 @@ export class FirestoreService {
           learningLevel: user.learningLevel || 'Beginner',
           avatar: user.avatar,
           photoUrl: user.photoUrl,
+          themePreference: user.themePreference,
         }),
         { merge: true }
       );
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  }
+
+  static async updateUserThemePreference(userId: string, themePreference: ThemePreference): Promise<void> {
+    if (!userId || userId === 'guest' || !isValidFirestoreId(userId)) return;
+    if (!auth.currentUser || auth.currentUser.uid !== userId) return;
+    try {
+      await updateDoc(doc(db, 'users', userId), {
+        themePreference,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch {
+      // Non-blocking UI preference sync; localStorage retains the user's choice immediately
     }
   }
 

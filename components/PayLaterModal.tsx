@@ -93,29 +93,29 @@ export default function PayLaterModal({
           exit={{ opacity: 0, y: 36 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+          className="relative w-full max-w-lg bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden max-h-[92dvh] flex flex-col"
         >
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+            <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
           </div>
 
-          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4DFEF] bg-[#FAF9FD]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D]">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] text-[#6D28D9] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center">
                 <Lock className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-display font-extrabold text-[#1E162B] text-base leading-tight">
+                <h3 className="font-display font-extrabold text-[#1E162B] dark:text-[#F4F1FA] text-base leading-tight">
                   Request Content Access
                 </h3>
-                <span className="text-xs font-medium text-[#6B607C]">
+                <span className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF]">
                   Pay Later Application
                 </span>
               </div>
             </div>
             <button
               onClick={handleResetAndClose}
-              className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+              className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -124,22 +124,22 @@ export default function PayLaterModal({
           <div className="p-5 overflow-y-auto">
             {!isSubmitted ? (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="p-3.5 bg-[#F6F4FB] rounded-2xl border-2 border-[#E4DFEF]">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9]">
+                <div className="p-3.5 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646]">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
                     {contentItem.category.replace('_', ' ')}
                   </div>
-                  <div className="font-display font-extrabold text-sm text-[#1E162B] truncate mt-0.5">
+                  <div className="font-display font-extrabold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate mt-0.5">
                     {contentItem.title}
                   </div>
-                  <div className="text-xs font-medium text-[#6B607C] mt-1 flex items-center gap-2">
+                  <div className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] mt-1 flex items-center gap-2">
                     <span>{contentItem.level}</span>
                     <span>·</span>
-                    <span className="text-[#E11D48] font-bold">Premium Access</span>
+                    <span className="text-[#E11D48] dark:text-[#FDA4AF] font-bold">Premium Access</span>
                   </div>
                 </div>
 
                 {!payLaterEnabled ? (
-                  <div className="p-4 bg-[#FFE4E6] rounded-2xl border-2 border-rose-200 text-rose-900 text-xs space-y-1.5">
+                  <div className="p-4 bg-[#FFE4E6] dark:bg-[#881337]/40 rounded-2xl border-2 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 text-xs space-y-1.5">
                     <div className="font-display font-extrabold text-sm flex items-center gap-1.5">
                       <AlertCircle className="w-4 h-4 shrink-0" />
                       <span>Requests Currently Paused</span>
@@ -150,7 +150,7 @@ export default function PayLaterModal({
                     </p>
                   </div>
                 ) : !currentUser ? (
-                  <div className="p-4 bg-[#FFFBEB] rounded-2xl border-2 border-amber-200 text-amber-900 text-xs space-y-2.5">
+                  <div className="p-4 bg-[#FFFBEB] dark:bg-[#78350F]/35 rounded-2xl border-2 border-amber-200 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs space-y-2.5">
                     <div className="flex items-center gap-1.5 font-display font-extrabold text-sm">
                       <AlertCircle className="w-4 h-4 text-[#F59E0B] shrink-0" />
                       <span>Account Required</span>
@@ -172,23 +172,23 @@ export default function PayLaterModal({
                 ) : (
                   <>
                     {submitError && (
-                      <div className="p-3 bg-[#FFE4E6] border-2 border-rose-200 text-rose-900 text-xs font-semibold rounded-2xl flex items-start gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48]" />
+                      <div className="p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 text-xs font-semibold rounded-2xl flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#E11D48] dark:text-[#FB7185]" />
                         <span>{submitError}</span>
                       </div>
                     )}
 
-                    <div className="text-xs text-[#6B607C] bg-[#F6F4FB] p-3 rounded-2xl border border-[#E4DFEF] flex items-center justify-between gap-2">
+                    <div className="text-xs text-[#6B607C] dark:text-[#A79BBF] bg-[#F6F4FB] dark:bg-[#1F1A30] p-3 rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] flex items-center justify-between gap-2">
                       <div className="truncate">
-                        <span className="font-extrabold text-[#1E162B]">{currentUser.displayName}</span> · {currentUser.email}
+                        <span className="font-extrabold text-[#1E162B] dark:text-[#F4F1FA]">{currentUser.displayName}</span> · {currentUser.email}
                       </div>
-                      <span className="text-[10px] font-extrabold uppercase text-[#6D28D9] shrink-0">
+                      <span className="text-[10px] font-extrabold uppercase text-[#6D28D9] dark:text-[#C4B5FD] shrink-0">
                         Verified
                       </span>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-extrabold text-[#1E162B] mb-1.5">
+                      <label className="block text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] mb-1.5">
                         Reason or Payment Reference
                       </label>
                       <textarea
@@ -196,13 +196,13 @@ export default function PayLaterModal({
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="e.g., Preparing for mid-term exams, or offline transfer ref..."
-                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-2xl focus:outline-none focus:bg-white focus:border-[#6D28D9] placeholder:text-[#6B607C]"
+                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
                         required
                       />
                     </div>
 
-                    <div className="flex items-start gap-2 p-3 bg-[#F6F4FB] rounded-2xl border border-[#E4DFEF] text-xs font-medium text-[#6B607C]">
-                      <Info className="w-4 h-4 text-[#6D28D9] shrink-0 mt-0.5" />
+                    <div className="flex items-start gap-2 p-3 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] text-xs font-medium text-[#6B607C] dark:text-[#A79BBF]">
+                      <Info className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
                       <p>
                         Submitting logs an access request in the staff review queue. Content unlocks immediately once approved.
                       </p>
@@ -213,7 +213,7 @@ export default function PayLaterModal({
                         type="button"
                         disabled={isSubmitting}
                         onClick={handleResetAndClose}
-                        className="px-4 py-2.5 border-2 border-[#E4DFEF] border-b-4 text-[#6B607C] hover:text-[#1E162B] text-xs font-extrabold rounded-xl active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2.5 border-2 border-[#E4DFEF] dark:border-[#2E2646] border-b-4 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] text-xs font-extrabold rounded-xl active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
                       >
                         Cancel
                       </button>
@@ -237,25 +237,25 @@ export default function PayLaterModal({
               </form>
             ) : (
               <div className="text-center py-4">
-                <div className="w-12 h-12 bg-[#ECFDF5] text-[#10B981] rounded-2xl flex items-center justify-center mx-auto mb-3 border-2 border-emerald-200">
+                <div className="w-12 h-12 bg-[#ECFDF5] dark:bg-[#064E3B]/50 text-[#10B981] dark:text-[#6EE7B7] rounded-2xl flex items-center justify-center mx-auto mb-3 border-2 border-emerald-200 dark:border-emerald-700/60">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
-                <h4 className="font-display text-lg font-extrabold text-[#1E162B]">
+                <h4 className="font-display text-lg font-extrabold text-[#1E162B] dark:text-[#F4F1FA]">
                   Application Submitted
                 </h4>
-                <p className="text-xs font-medium text-[#6B607C] max-w-sm mx-auto mt-1 leading-relaxed">
-                  Request for <strong className="text-[#1E162B]">&quot;{contentItem.title}&quot;</strong> saved as{' '}
-                  <span className="font-mono font-bold text-[#6D28D9]">{requestId}</span>.
+                <p className="text-xs font-medium text-[#6B607C] dark:text-[#A79BBF] max-w-sm mx-auto mt-1 leading-relaxed">
+                  Request for <strong className="text-[#1E162B] dark:text-[#F4F1FA]">&quot;{contentItem.title}&quot;</strong> saved as{' '}
+                  <span className="font-mono font-bold text-[#6D28D9] dark:text-[#C4B5FD]">{requestId}</span>.
                 </p>
 
-                <div className="my-5 p-3.5 bg-[#F6F4FB] rounded-2xl border-2 border-[#E4DFEF] text-left text-xs text-[#6B607C] space-y-1.5">
+                <div className="my-5 p-3.5 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] text-left text-xs text-[#6B607C] dark:text-[#A79BBF] space-y-1.5">
                   <div className="flex justify-between">
                     <span>Status:</span>
                     <span className="font-extrabold text-[#F59E0B]">Pending Staff Review</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Requested by:</span>
-                    <span className="font-bold text-[#1E162B]">{currentUser?.displayName}</span>
+                    <span className="font-bold text-[#1E162B] dark:text-[#F4F1FA]">{currentUser?.displayName}</span>
                   </div>
                 </div>
 

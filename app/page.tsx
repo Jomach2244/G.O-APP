@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
-import { Flame, Zap, Trophy, ArrowRight, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Flame, Zap, Trophy, ArrowRight, Sparkles, CheckCircle2, Lock } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import AppSidebar, { AppNavTab } from '@/components/app/AppSidebar';
 import AppTopBar from '@/components/app/AppTopBar';
@@ -29,10 +30,8 @@ import { soundFx } from '@/lib/soundEffects';
 
 function DesktopCompanionPanel({
   onNavigate,
-  onOpenAuth,
 }: {
   onNavigate: (tab: AppNavTab) => void;
-  onOpenAuth: (mode?: 'signin' | 'signup') => void;
 }) {
   const { currentUser, progress } = useAuth();
   const stats = computeLearningStats(progress);
@@ -41,7 +40,7 @@ function DesktopCompanionPanel({
   return (
     <aside className="hidden xl:flex flex-col w-80 shrink-0 gap-4 pt-5 pr-5 pb-8 sticky top-13 self-start">
       {/* Level & XP Ring Card */}
-      <div className="bg-white rounded-3xl border border-[#E4DFEF] p-5 space-y-4">
+      <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-5 space-y-4">
         <div className="flex items-center gap-3.5">
           <CircularProgressRing
             percent={stats.levelProgressPercent}
@@ -49,45 +48,49 @@ function DesktopCompanionPanel({
             strokeWidth={6}
             progressColor="#6D28D9"
           >
-            <span className="font-display font-extrabold text-sm text-[#6D28D9] tabular-nums">
+            <span className="font-display font-extrabold text-sm text-[#6D28D9] dark:text-[#C4B5FD] tabular-nums">
               L{stats.level}
             </span>
           </CircularProgressRing>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B607C]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B607C] dark:text-[#A79BBF]">
               English Track
             </div>
-            <div className="font-display font-bold text-base text-[#1E162B] truncate">
-              {currentUser ? currentUser.displayName : 'Guest Explorer'}
+            <div className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA] truncate">
+              {currentUser?.displayName || 'Student'}
             </div>
-            <div className="text-xs text-[#6B607C] tabular-nums">
+            <div className="text-xs text-[#6B607C] dark:text-[#A79BBF] tabular-nums">
               {stats.xpIntoLevel} / 150 XP to Level {stats.level + 1}
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <div className="p-3 rounded-2xl bg-[#FFFBEB] border border-amber-200/70">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+          <div className="p-3 rounded-2xl bg-[#FFFBEB] dark:bg-[#78350F]/30 border border-amber-200/70 dark:border-[#B45309]/45">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-[#FCD34D]">
               <Flame className="w-4 h-4 fill-orange-500 text-orange-500" />
               <span className="tabular-nums">{stats.streakDays} Days</span>
             </div>
-            <div className="text-[11px] text-amber-700/80 mt-0.5">Active Streak</div>
+            <div className="text-[11px] text-amber-700/80 dark:text-[#FCD34D]/75 mt-0.5">
+              Active Streak
+            </div>
           </div>
-          <div className="p-3 rounded-2xl bg-[#F0F9FF] border border-sky-200/70">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
+          <div className="p-3 rounded-2xl bg-[#F0F9FF] dark:bg-[#0C4A6E]/35 border border-sky-200/70 dark:border-[#0284C7]/45">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900 dark:text-[#7DD3FC]">
               <Zap className="w-4 h-4 fill-amber-400 text-amber-500" />
               <span className="tabular-nums">{stats.totalXp} XP</span>
             </div>
-            <div className="text-[11px] text-sky-800/80 mt-0.5">Total Earned</div>
+            <div className="text-[11px] text-sky-800/80 dark:text-[#7DD3FC]/75 mt-0.5">
+              Total Earned
+            </div>
           </div>
         </div>
       </div>
 
       {/* Achievements Preview */}
-      <div className="bg-white rounded-3xl border border-[#E4DFEF] p-5 space-y-3">
+      <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="font-display font-bold text-sm text-[#1E162B] flex items-center gap-1.5">
+          <span className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] flex items-center gap-1.5">
             <Trophy className="w-4 h-4 text-[#F59E0B]" />
             <span>Achievements</span>
           </span>
@@ -96,7 +99,7 @@ function DesktopCompanionPanel({
               soundFx.playClick();
               onNavigate('mylearning');
             }}
-            className="text-xs font-bold text-[#6D28D9] hover:underline cursor-pointer"
+            className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline cursor-pointer"
           >
             {unlockedBadges.length}/{stats.badges.length}
           </button>
@@ -108,15 +111,15 @@ function DesktopCompanionPanel({
               key={badge.id}
               className={`flex items-center gap-2.5 p-2.5 rounded-2xl border ${
                 badge.unlocked
-                  ? 'bg-[#ECFDF5]/60 border-emerald-200'
-                  : 'bg-[#F6F4FB] border-[#E4DFEF] opacity-75'
+                  ? 'bg-[#ECFDF5]/60 dark:bg-[#064E3B]/35 border-emerald-200 dark:border-[#059669]/45'
+                  : 'bg-[#F6F4FB] dark:bg-[#221C36] border-[#E4DFEF] dark:border-[#2E2646] opacity-75'
               }`}
             >
               <div
                 className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                   badge.unlocked
                     ? 'bg-emerald-500 text-white'
-                    : 'bg-white text-[#6B607C] border border-[#E4DFEF]'
+                    : 'bg-white dark:bg-[#171324] text-[#6B607C] dark:text-[#A79BBF] border border-[#E4DFEF] dark:border-[#3D325B]'
                 }`}
               >
                 {badge.unlocked ? (
@@ -126,47 +129,34 @@ function DesktopCompanionPanel({
                 )}
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-[#1E162B] truncate">{badge.title}</div>
-                <div className="text-[11px] text-[#6B607C] truncate">{badge.description}</div>
+                <div className="text-xs font-bold text-[#1E162B] dark:text-[#F4F1FA] truncate">
+                  {badge.title}
+                </div>
+                <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
+                  {badge.description}
+                </div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Sign in prompt or Pip tip */}
-      {!currentUser ? (
-        <div className="bg-white rounded-3xl border border-[#E4DFEF] p-5 space-y-3">
-          <div className="flex items-center gap-3">
-            <AppMascot mood="cheering" size="sm" />
-            <div className="text-xs font-bold text-[#1E162B] leading-snug">
-              Save your XP, badges, and class progress!
-            </div>
+      {/* Quick Practice CTA */}
+      <button
+        onClick={() => {
+          soundFx.playClick();
+          onNavigate('games');
+        }}
+        className="w-full p-4 bg-[#1E162B] dark:bg-[#2E1F5E] hover:bg-[#2E2242] dark:hover:bg-[#3A2775] text-white rounded-3xl border border-transparent dark:border-[#5B21B6]/60 border-b-4 border-b-black/40 dark:border-b-[#1C1042] active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-between text-left cursor-pointer"
+      >
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+            Quick Practice
           </div>
-          <button
-            onClick={() => onOpenAuth('signup')}
-            className="w-full py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[3px] transition-all cursor-pointer"
-          >
-            Create Free Profile
-          </button>
+          <div className="font-display font-bold text-sm mt-0.5">Jump into Games Lab</div>
         </div>
-      ) : (
-        <button
-          onClick={() => {
-            soundFx.playClick();
-            onNavigate('games');
-          }}
-          className="w-full p-4 bg-[#1E162B] hover:bg-[#2E2242] text-white rounded-3xl border-b-4 border-black/40 active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-between text-left cursor-pointer"
-        >
-          <div>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              Quick Practice
-            </div>
-            <div className="font-display font-bold text-sm mt-0.5">Jump into Games Lab</div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
-        </button>
-      )}
+        <ArrowRight className="w-4 h-4 text-amber-300 shrink-0" />
+      </button>
     </aside>
   );
 }
@@ -287,7 +277,7 @@ function MainApp() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F4FB] text-[#1E162B] flex flex-row font-sans selection:bg-[#DDD6FE] selection:text-[#4C1D95] antialiased">
+    <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] text-[#1E162B] dark:text-[#F4F1FA] flex flex-row font-sans selection:bg-[#DDD6FE] dark:selection:bg-[#4C1D95] selection:text-[#4C1D95] dark:selection:text-white antialiased transition-colors">
       {/* 1. Desktop & Tablet Persistent Tactile App Rail */}
       <AppSidebar
         currentTab={currentTab}
@@ -314,11 +304,11 @@ function MainApp() {
           <main className="flex-1 min-w-0 overflow-x-hidden pb-24 md:pb-10 max-w-3xl xl:max-w-[780px]">
             {authLoading && currentTab === 'home' ? (
               <div className="px-4 py-5 space-y-4">
-                <div className="h-24 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
-                <div className="h-44 rounded-3xl bg-white border border-[#E4DFEF] animate-pulse" />
+                <div className="h-24 rounded-3xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] animate-pulse" />
+                <div className="h-44 rounded-3xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] animate-pulse" />
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="h-28 rounded-2xl bg-white border border-[#E4DFEF] animate-pulse" />
-                  <div className="h-28 rounded-2xl bg-white border border-[#E4DFEF] animate-pulse" />
+                  <div className="h-28 rounded-2xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] animate-pulse" />
+                  <div className="h-28 rounded-2xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] animate-pulse" />
                 </div>
               </div>
             ) : (
@@ -393,10 +383,7 @@ function MainApp() {
           </main>
 
           {/* Desktop Right Companion Panel for App Balance */}
-          <DesktopCompanionPanel
-            onNavigate={handleNavigate}
-            onOpenAuth={handleOpenAuth}
-          />
+          <DesktopCompanionPanel onNavigate={handleNavigate} />
         </div>
       </div>
 
@@ -460,5 +447,45 @@ function MainApp() {
 }
 
 export default function Home() {
+  const router = useRouter();
+  const { currentUser, authLoading } = useAuth();
+  const isAuthorizedActive = Boolean(currentUser && currentUser.status === 'active');
+
+  useEffect(() => {
+    if (!authLoading && !isAuthorizedActive) {
+      const currentSearch = typeof window !== 'undefined' ? window.location.search : '';
+      const redirectDest = currentSearch ? `/${currentSearch}` : '';
+      const target = redirectDest
+        ? `/login?redirect=${encodeURIComponent(redirectDest)}`
+        : '/login';
+      router.replace(target);
+    }
+  }, [authLoading, isAuthorizedActive, router]);
+
+  if (authLoading || !isAuthorizedActive) {
+    return (
+      <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] flex items-center justify-center p-6 text-center transition-colors">
+        <div className="bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-3xl p-8 max-w-sm w-full space-y-4">
+          <AppMascot mood="happy" size="md" className="mx-auto" />
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Members Only</span>
+            </div>
+            <h1 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
+              {authLoading ? 'Verifying your session...' : 'Redirecting to Sign In...'}
+            </h1>
+            <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
+              Please sign in to access your classes, lessons, Good Manners, and learning games.
+            </p>
+          </div>
+          <div className="w-full h-2 bg-[#F0EDF8] dark:bg-[#221C36] rounded-full overflow-hidden">
+            <div className="h-full w-2/3 bg-[#6D28D9] rounded-full animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return <MainApp />;
 }

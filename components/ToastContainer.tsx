@@ -12,22 +12,22 @@ export default function ToastContainer() {
     <div className="fixed bottom-20 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[60] flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none">
       <AnimatePresence>
         {toasts.map((toast) => {
-          let icon = <Info className="w-4 h-4 text-[#6D28D9]" />;
-          let border = 'border-[#E4DFEF] border-b-[#D8D0E8] bg-white';
-          let badgeBg = 'bg-[#EDE9FE]';
+          let icon = <Info className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />;
+          let border = 'border-[#E4DFEF] border-b-[#D8D0E8] bg-white dark:border-[#2E2646] dark:border-b-[#3D325B] dark:bg-[#171324]';
+          let badgeBg = 'bg-[#EDE9FE] dark:bg-[#2E1F5E]';
 
           if (toast.type === 'success') {
-            icon = <CheckCircle2 className="w-4 h-4 text-[#10B981]" />;
-            border = 'border-emerald-200 border-b-emerald-300 bg-white';
-            badgeBg = 'bg-[#ECFDF5]';
+            icon = <CheckCircle2 className="w-4 h-4 text-[#10B981] dark:text-[#34D399]" />;
+            border = 'border-emerald-200 border-b-emerald-300 bg-white dark:border-emerald-800/60 dark:border-b-emerald-700/70 dark:bg-[#171324]';
+            badgeBg = 'bg-[#ECFDF5] dark:bg-[#064E3B]/50';
           } else if (toast.type === 'warning') {
-            icon = <AlertTriangle className="w-4 h-4 text-[#F59E0B]" />;
-            border = 'border-amber-200 border-b-amber-300 bg-white';
-            badgeBg = 'bg-[#FFFBEB]';
+            icon = <AlertTriangle className="w-4 h-4 text-[#F59E0B] dark:text-[#FBBF24]" />;
+            border = 'border-amber-200 border-b-amber-300 bg-white dark:border-amber-800/60 dark:border-b-amber-700/70 dark:bg-[#171324]';
+            badgeBg = 'bg-[#FFFBEB] dark:bg-[#78350F]/45';
           } else if (toast.type === 'error') {
-            icon = <AlertCircle className="w-4 h-4 text-[#E11D48]" />;
-            border = 'border-rose-200 border-b-rose-300 bg-white';
-            badgeBg = 'bg-[#FFE4E6]';
+            icon = <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FB7185]" />;
+            border = 'border-rose-200 border-b-rose-300 bg-white dark:border-rose-800/60 dark:border-b-rose-700/70 dark:bg-[#171324]';
+            badgeBg = 'bg-[#FFE4E6] dark:bg-[#881337]/45';
           }
 
           return (
@@ -42,11 +42,11 @@ export default function ToastContainer() {
                 {icon}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-display text-xs font-extrabold text-[#1E162B] leading-tight">
+                <div className="font-display text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] leading-tight">
                   {toast.title}
                 </div>
                 {toast.message && (
-                  <div className="text-[11px] font-medium text-[#6B607C] mt-0.5 leading-snug">
+                  <div className="text-[11px] font-medium text-[#6B607C] dark:text-[#A79BBF] mt-0.5 leading-snug">
                     {toast.message}
                   </div>
                 )}
@@ -54,7 +54,7 @@ export default function ToastContainer() {
               <button
                 onClick={() => removeToast(toast.id)}
                 aria-label="Dismiss notification"
-                className="w-8 h-8 rounded-xl text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F6F4FB] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-xl text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F6F4FB] dark:hover:bg-[#221C36] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

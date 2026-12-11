@@ -142,26 +142,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Subscribe to public catalog and app settings continuously with cleanup
+  // Subscribe to app settings (needed on /login for school branding) and catalog (only for active authenticated users)
   useEffect(() => {
     let mounted = true;
+    const isAuthenticatedActive = Boolean(currentUser?.id && currentUser.status === 'active');
     const isCurrentAdmin =
-      Boolean(currentUser?.status === 'active') && ADMIN_ROLES.includes(currentUser?.role || 'guest');
+      isAuthenticatedActive && ADMIN_ROLES.includes(currentUser?.role || 'guest');
 
-    const unsubCatalog = FirestoreService.subscribeToPublicCatalog(
-      isCurrentAdmin,
-      (items) => {
-        if (!mounted) return;
-        FirebaseReadyService.cacheContentList(items);
-      },
-      (courseLessons) => {
-        if (!mounted) return;
-        FirebaseReadyService.saveCourseLessons(courseLessons);
-      },
-      (err) => {
-        console.warn('Public catalog real-time listener warning:', err.message);
-      }
-    );
+    const unsubCatalog = isAuthenticatedActive
+      ? FirestoreService.subscribeToPublicCatalog(
+          isCurrentAdmin,
+          (items) => {
+            if (!mounted) return;
+            FirebaseReadyService.cacheContentList(items);
+          },
+          (courseLessons) => {
+            if (!mounted) return;
+            FirebaseReadyService.saveCourseLessons(courseLessons);
+          },
+          (err) => {
+            console.warn('Public catalog real-time listener warning:', err.message);
+          }
+        )
+      : () => {};
 
     const unsubSettings = FirestoreService.subscribeToAppSettings(
       (settings) => {
@@ -233,7 +236,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           createdAt: existingProfile?.createdAt || new Date().toISOString(),
           updatedAt: existingProfile?.updatedAt,
           learningLevel: existingProfile?.learningLevel || 'Beginner',
+          themePreference: existingProfile?.themePreference,
         };
+
+        if (userObj.status === 'suspended' && !isOwnerAccount) {
+          await signOut(auth).catch(() => {});
+          if (mounted) {
+            setCurrentUser(null);
+            setGrantedContentAccess([]);
+            setUserAccessRequests([]);
+            setProgress(EMPTY_GUEST_PROGRESS);
+            setAuthLoading(false);
+            addToast(
+              'error',
+              'Account Suspended',
+              'Your account has been suspended. Please contact school administration.'
+            );
+          }
+          return;
+        }
 
         if (!mounted) return;
         setCurrentUser(userObj);
@@ -262,6 +283,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           fbUser.uid,
           (profile) => {
             if (!mounted || !profile) return;
+            if (profile.status === 'suspended' && !isOwnerAccount) {
+              signOut(auth).catch(() => {});
+              setCurrentUser(null);
+              setGrantedContentAccess([]);
+              setUserAccessRequests([]);
+              setProgress(EMPTY_GUEST_PROGRESS);
+              addToast(
+                'error',
+                'Account Suspended',
+                'Your access has been restricted. Please contact school administration.'
+              );
+              return;
+            }
             setCurrentUser((prev) =>
               prev
                 ? {
@@ -270,6 +304,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     role: isOwnerAccount ? 'owner' : profile.role,
                     status: profile.status,
                     learningLevel: profile.learningLevel || prev.learningLevel,
+                    themePreference: profile.themePreference ?? prev.themePreference,
                     updatedAt: profile.updatedAt,
                   }
                 : profile
@@ -320,7 +355,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setGrantedContentAccess([]);
         setUserAccessRequests([]);
         setProgress(EMPTY_GUEST_PROGRESS);
-        FirebaseReadyService.syncWithFirestore({ isAdmin: false, role: 'guest' }).catch(() => {});
       }
 
       if (mounted) {
@@ -333,7 +367,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       cleanupUserListeners();
       unsubscribeAuth();
     };
-  }, []);
+  }, [addToast]);
 
   const login = async (email: string, password: string): Promise<boolean> => {
     const trimmedEmail = email.trim();
@@ -379,6 +413,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         createdAt: profile?.createdAt || new Date().toISOString(),
         updatedAt: profile?.updatedAt,
         learningLevel: profile?.learningLevel || 'Beginner',
+        themePreference: profile?.themePreference,
       };
 
       setCurrentUser(loggedUser);
@@ -505,7 +540,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setGrantedContentAccess([]);
     setUserAccessRequests([]);
     setProgress(EMPTY_GUEST_PROGRESS);
-    addToast('info', 'Signed Out', 'You are now browsing as a visitor.');
+    addToast('info', 'Signed Out', 'You have been signed out. Sign in anytime to continue.');
   };
 
   const toggleBookmark = (contentId: string) => {

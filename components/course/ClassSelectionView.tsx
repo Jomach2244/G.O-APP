@@ -62,32 +62,32 @@ interface StageTheme {
 
 const STAGE_THEMES: Record<string, StageTheme> = {
   'Early Years': {
-    iconBg: 'bg-[#EDE9FE]',
-    iconColor: 'text-[#6D28D9]',
+    iconBg: 'bg-[#EDE9FE] dark:bg-[#2E1F5E]',
+    iconColor: 'text-[#6D28D9] dark:text-[#C4B5FD]',
     ringColor: '#6D28D9',
-    accentText: 'text-[#6D28D9]',
-    hoverBorder: 'hover:border-[#C4B5FD]',
+    accentText: 'text-[#6D28D9] dark:text-[#C4B5FD]',
+    hoverBorder: 'hover:border-[#C4B5FD] dark:hover:border-[#8B5CF6]',
   },
   Primary: {
-    iconBg: 'bg-[#E0F2FE]',
-    iconColor: 'text-[#0284C7]',
+    iconBg: 'bg-[#E0F2FE] dark:bg-[#0C4A6E]/55',
+    iconColor: 'text-[#0284C7] dark:text-[#7DD3FC]',
     ringColor: '#0284C7',
-    accentText: 'text-[#0284C7]',
-    hoverBorder: 'hover:border-[#7DD3FC]',
+    accentText: 'text-[#0284C7] dark:text-[#7DD3FC]',
+    hoverBorder: 'hover:border-[#7DD3FC] dark:hover:border-[#38BDF8]',
   },
   'Junior Secondary': {
-    iconBg: 'bg-[#FEF3C7]',
-    iconColor: 'text-[#D97706]',
+    iconBg: 'bg-[#FEF3C7] dark:bg-[#78350F]/45',
+    iconColor: 'text-[#D97706] dark:text-[#FCD34D]',
     ringColor: '#D97706',
-    accentText: 'text-[#D97706]',
-    hoverBorder: 'hover:border-[#FCD34D]',
+    accentText: 'text-[#D97706] dark:text-[#FCD34D]',
+    hoverBorder: 'hover:border-[#FCD34D] dark:hover:border-[#F59E0B]',
   },
   'Senior Secondary': {
-    iconBg: 'bg-[#D1FAE5]',
-    iconColor: 'text-[#059669]',
+    iconBg: 'bg-[#D1FAE5] dark:bg-[#064E3B]/50',
+    iconColor: 'text-[#059669] dark:text-[#6EE7B7]',
     ringColor: '#059669',
-    accentText: 'text-[#059669]',
-    hoverBorder: 'hover:border-[#6EE7B7]',
+    accentText: 'text-[#059669] dark:text-[#6EE7B7]',
+    hoverBorder: 'hover:border-[#6EE7B7] dark:hover:border-[#10B981]',
   },
 };
 
@@ -130,14 +130,14 @@ export default function ClassSelectionView({
   const lastWatched = progress?.lastWatchedLesson;
 
   return (
-    <div className="space-y-4 text-[#1E162B]">
+    <div className="space-y-4 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Segmented Stage Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B]">
+          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B] dark:text-[#F4F1FA]">
             Choose Your Grade
           </h2>
-          <p className="text-xs text-[#6B607C]">
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
             16 progressive levels · 3 terms each
           </p>
         </div>
@@ -145,7 +145,7 @@ export default function ClassSelectionView({
         <div
           role="tablist"
           aria-label="Filter classes by stage"
-          className="flex items-center gap-1 p-1 bg-white rounded-2xl border border-[#E4DFEF] overflow-x-auto no-scrollbar self-start sm:self-auto max-w-full"
+          className="flex items-center gap-1 p-1 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-x-auto no-scrollbar self-start sm:self-auto max-w-full"
         >
           {(
             [
@@ -166,7 +166,7 @@ export default function ClassSelectionView({
                   setFilterStage(tab.key);
                 }}
                 className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
-                  isActive ? 'text-white' : 'text-[#6B607C] hover:text-[#1E162B]'
+                  isActive ? 'text-white' : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                 }`}
               >
                 {isActive && (
@@ -215,7 +215,7 @@ export default function ClassSelectionView({
                     onSelectClass(schoolClass);
                   }
                 }}
-                className={`group bg-white rounded-2xl border-2 border-[#E4DFEF] ${theme.hoverBorder} border-b-4 p-3.5 flex items-center justify-between gap-3 active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer select-none`}
+                className={`group bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] ${theme.hoverBorder} border-b-4 p-3.5 flex items-center justify-between gap-3 active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer select-none`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
@@ -227,13 +227,13 @@ export default function ClassSelectionView({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                       <span className={theme.accentText}>{schoolClass.stage}</span>
-                      <span className="text-[#D8D0E8]">·</span>
-                      <span className="text-[#6B607C] tabular-nums">{schoolClass.ageRange}</span>
+                      <span className="text-[#D8D0E8] dark:text-[#3D325B]">·</span>
+                      <span className="text-[#6B607C] dark:text-[#A79BBF] tabular-nums">{schoolClass.ageRange}</span>
                     </div>
-                    <h3 className="font-display font-bold text-sm sm:text-base text-[#1E162B] truncate">
+                    <h3 className="font-display font-bold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA] truncate">
                       {schoolClass.name}
                     </h3>
-                    <p className="text-[11px] text-[#6B607C] truncate">
+                    <p className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
                       {schoolClass.description}
                     </p>
                   </div>
@@ -260,12 +260,12 @@ export default function ClassSelectionView({
                       strokeWidth={4}
                       progressColor={theme.ringColor}
                     >
-                      <span className="font-mono text-[10px] font-bold text-[#1E162B] tabular-nums">
+                      <span className="font-mono text-[10px] font-bold text-[#1E162B] dark:text-[#F4F1FA] tabular-nums">
                         {stats.percent}%
                       </span>
                     </CircularProgressRing>
                   ) : (
-                    <ChevronRight className="w-5 h-5 text-[#6B607C] group-hover:text-[#0284C7] group-hover:translate-x-0.5 transition-all" />
+                    <ChevronRight className="w-5 h-5 text-[#6B607C] dark:text-[#A79BBF] group-hover:text-[#0284C7] dark:group-hover:text-[#7DD3FC] group-hover:translate-x-0.5 transition-all" />
                   )}
                 </div>
               </div>

@@ -219,7 +219,7 @@ export default function WeeklyLessonsView({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 text-[#1E162B]">
+    <div className="space-y-4 sm:space-y-6 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Compact Navigation Header */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -227,20 +227,20 @@ export default function WeeklyLessonsView({
             soundFx.playClick();
             onBackToCurriculum();
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] hover:text-[#5B21B6] py-1.5 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:text-[#5B21B6] dark:hover:text-[#DDD6FE] py-1.5 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Path</span>
         </button>
 
-        <div className="text-xs font-semibold text-[#6B607C] truncate">
+        <div className="text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF] truncate">
           {selectedClass.name} · {isMidTermBreak ? 'Week 7 Break' : `Week ${weekNumber}`}
         </div>
       </div>
 
       {/* SCENARIO 1: WEEK 7 MID-TERM BREAK */}
       {isMidTermBreak ? (
-        <div className="bg-[#FFFBEB] rounded-3xl border-2 border-[#FCD34D] border-b-4 p-6 sm:p-10 text-center space-y-5">
+        <div className="bg-[#FFFBEB] dark:bg-[#78350F]/35 rounded-3xl border-2 border-[#FCD34D] dark:border-[#B45309] border-b-4 p-6 sm:p-10 text-center space-y-5">
           <div className="flex justify-center items-center gap-3">
             <AppMascot mood="cheering" size="md" />
             <div className="w-12 h-12 rounded-2xl bg-[#F59E0B] text-white flex items-center justify-center border-b-4 border-[#D97706]">
@@ -249,13 +249,13 @@ export default function WeeklyLessonsView({
           </div>
 
           <div className="space-y-1.5">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-700">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-[#FCD34D]">
               Week 7 · Mid-Term Recess
             </div>
-            <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E162B]">
+            <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#1E162B] dark:text-[#F4F1FA]">
               Enjoy Your Mid-Term Break!
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B607C] max-w-md mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] max-w-md mx-auto leading-relaxed">
               No mandatory lessons this week. Rest up or practice your vocabulary and spelling in the Games Lab!
             </p>
           </div>
@@ -275,16 +275,16 @@ export default function WeeklyLessonsView({
         </div>
       ) : lessons.length === 0 ? (
         /* SCENARIO 2: EMPTY WEEK */
-        <div className="bg-white rounded-3xl border border-[#E4DFEF] p-6 sm:p-10 text-center space-y-4">
+        <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-6 sm:p-10 text-center space-y-4">
           <AppMascot mood="thinking" size="md" className="mx-auto" />
           <div className="space-y-1.5">
-            <div className="text-xs font-bold text-[#6D28D9] uppercase tracking-wider">
+            <div className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider">
               Coming Soon
             </div>
-            <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#1E162B]">
+            <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#1E162B] dark:text-[#F4F1FA]">
               Week {weekNumber} Lessons In Preparation
             </h2>
-            <p className="text-xs sm:text-sm text-[#6B607C] max-w-sm mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] max-w-sm mx-auto leading-relaxed">
               Our teachers are preparing the drills for {selectedClass.name}, {selectedTerm.name}, Week {weekNumber}.
             </p>
           </div>
@@ -303,7 +303,7 @@ export default function WeeklyLessonsView({
         /* SCENARIO 3: ACTIVE LESSON THEATRE */
         <div className="space-y-5">
           {activeLesson && (
-            <div className="bg-white rounded-3xl border border-[#E4DFEF] overflow-hidden">
+            <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
               {/* Video Player Stage */}
               {activeLesson.isPremium && serverCourseAllowed === null && !isAdmin ? (
                 <div className="relative aspect-video w-full bg-[#1E162B] overflow-hidden flex items-center justify-center p-6 text-center text-white">
@@ -481,21 +481,21 @@ export default function WeeklyLessonsView({
 
               {/* Lesson Info & Tactile Complete CTA */}
               <div className="p-4 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#F0EDF8]">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-[#F0EDF8] dark:border-[#26203B]">
                   <div className="space-y-1">
-                    <div className="text-[11px] font-bold text-[#6D28D9]">
+                    <div className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
                       Lesson {activeLesson.lessonOrder} of {lessons.length} · {activeLesson.topic} · {activeLesson.durationMinutes}m
                     </div>
-                    <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#1E162B]">
+                    <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#1E162B] dark:text-[#F4F1FA]">
                       {activeLesson.title}
                     </h2>
-                    <p className="text-xs sm:text-sm text-[#6B607C] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] leading-relaxed">
                       {activeLesson.description}
                     </p>
                   </div>
 
                   {isCourseLessonCompleted(activeLesson.id) ? (
-                    <div className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#ECFDF5] text-[#059669] border-2 border-emerald-200 rounded-2xl text-xs font-bold shrink-0">
+                    <div className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#ECFDF5] dark:bg-[#064E3B]/50 text-[#059669] dark:text-[#6EE7B7] border-2 border-emerald-200 dark:border-emerald-700/60 rounded-2xl text-xs font-bold shrink-0">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Completed</span>
                     </div>
@@ -511,41 +511,41 @@ export default function WeeklyLessonsView({
                 </div>
 
                 {/* Prev / Next Strip */}
-                <div className="flex items-center justify-between gap-2 p-1.5 bg-[#F6F4FB] rounded-2xl text-xs">
+                <div className="flex items-center justify-between gap-2 p-1.5 bg-[#F6F4FB] dark:bg-[#120F1D] rounded-2xl text-xs">
                   {prevLesson ? (
                     <button
                       onClick={() => handleSelectLesson(prevLesson)}
-                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] px-2.5 py-2 rounded-xl hover:bg-white transition-colors cursor-pointer min-w-0"
+                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0"
                     >
                       <ChevronLeft className="w-4 h-4 shrink-0" />
                       <span className="truncate">Prev: {prevLesson.title}</span>
                     </button>
                   ) : (
-                    <span className="text-[#6B607C] px-2.5 py-2 text-[11px]">First lesson</span>
+                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px]">First lesson</span>
                   )}
 
                   {nextLesson ? (
                     <button
                       onClick={() => handleSelectLesson(nextLesson)}
-                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] px-2.5 py-2 rounded-xl hover:bg-white transition-colors cursor-pointer min-w-0"
+                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0"
                     >
                       <span className="truncate">Next: {nextLesson.title}</span>
                       <ChevronRight className="w-4 h-4 shrink-0" />
                     </button>
                   ) : (
-                    <span className="text-[#6B607C] px-2.5 py-2 text-[11px]">Last lesson</span>
+                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px]">Last lesson</span>
                   )}
                 </div>
 
                 {/* Content Tabs */}
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 border-b border-[#E4DFEF] overflow-x-auto no-scrollbar whitespace-nowrap">
+                  <div className="flex items-center gap-2 border-b border-[#E4DFEF] dark:border-[#2E2646] overflow-x-auto no-scrollbar whitespace-nowrap">
                     <button
                       onClick={() => setActiveTab('objectives')}
                       className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
                         activeTab === 'objectives'
-                          ? 'border-[#6D28D9] text-[#6D28D9]'
-                          : 'border-transparent text-[#6B607C] hover:text-[#1E162B]'
+                          ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
+                          : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                       }`}
                     >
                       Objectives
@@ -556,8 +556,8 @@ export default function WeeklyLessonsView({
                         onClick={() => setActiveTab('vocabulary')}
                         className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
                           activeTab === 'vocabulary'
-                            ? 'border-[#6D28D9] text-[#6D28D9]'
-                            : 'border-transparent text-[#6B607C] hover:text-[#1E162B]'
+                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
+                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                         }`}
                       >
                         Vocabulary
@@ -569,8 +569,8 @@ export default function WeeklyLessonsView({
                         onClick={() => setActiveTab('notes')}
                         className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
                           activeTab === 'notes'
-                            ? 'border-[#6D28D9] text-[#6D28D9]'
-                            : 'border-transparent text-[#6B607C] hover:text-[#1E162B]'
+                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
+                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                         }`}
                       >
                         Notes
@@ -582,8 +582,8 @@ export default function WeeklyLessonsView({
                         onClick={() => setActiveTab('quiz')}
                         className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
                           activeTab === 'quiz'
-                            ? 'border-[#6D28D9] text-[#6D28D9]'
-                            : 'border-transparent text-[#6B607C] hover:text-[#1E162B]'
+                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
+                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                         }`}
                       >
                         Quick Check
@@ -599,7 +599,7 @@ export default function WeeklyLessonsView({
                           'Blending sounds into recognizable English words',
                           'Polite conversational tone and rhythm',
                         ]).map((obj, i) => (
-                          <li key={i} className="flex items-start gap-2 text-[#1E162B]">
+                          <li key={i} className="flex items-start gap-2 text-[#1E162B] dark:text-[#F4F1FA]">
                             <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                             <span>{obj}</span>
                           </li>
@@ -613,7 +613,7 @@ export default function WeeklyLessonsView({
                           <button
                             key={i}
                             onClick={() => soundFx.speak(word)}
-                            className="px-3 py-1.5 rounded-xl bg-[#FAF5FF] hover:bg-[#EDE9FE] text-[#6D28D9] font-bold border border-[#DDD6FE] text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-[#FAF5FF] dark:bg-[#2E1F5E] hover:bg-[#EDE9FE] dark:hover:bg-[#3D2978] text-[#6D28D9] dark:text-[#C4B5FD] font-bold border border-[#DDD6FE] dark:border-[#5B21B6] text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
                             <span>{word}</span>
@@ -623,9 +623,9 @@ export default function WeeklyLessonsView({
                     )}
 
                     {activeTab === 'notes' && (
-                      <div className="space-y-1.5 bg-[#F6F4FB] p-3.5 rounded-2xl">
+                      <div className="space-y-1.5 bg-[#F6F4FB] dark:bg-[#1F1A30] p-3.5 rounded-2xl">
                         {activeLesson.notes?.map((n, i) => (
-                          <p key={i} className="text-[#1E162B] leading-relaxed">
+                          <p key={i} className="text-[#1E162B] dark:text-[#F4F1FA] leading-relaxed">
                             • {n}
                           </p>
                         ))}
@@ -634,20 +634,20 @@ export default function WeeklyLessonsView({
 
                     {activeTab === 'quiz' && activeLesson.quizQuestions && (
                       <div className="space-y-3">
-                        <div className="font-display font-bold text-sm text-[#1E162B]">
+                        <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
                           {activeLesson.quizQuestions[0].question}
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {activeLesson.quizQuestions[0].options.map((opt, idx) => {
                             const isSelected = quizSelection === idx;
                             const isCorrect = idx === activeLesson.quizQuestions![0].correctIndex;
-                            let style = 'bg-white border-[#E4DFEF] text-[#1E162B] hover:border-[#6D28D9]';
+                            let style = 'bg-white dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6]';
 
                             if (quizAnswered) {
-                              if (isCorrect) style = 'bg-[#ECFDF5] border-[#10B981] text-emerald-900 font-bold';
-                              else if (isSelected) style = 'bg-rose-50 border-rose-400 text-rose-900';
+                              if (isCorrect) style = 'bg-[#ECFDF5] dark:bg-[#064E3B]/55 border-[#10B981] text-emerald-900 dark:text-emerald-200 font-bold';
+                              else if (isSelected) style = 'bg-rose-50 dark:bg-[#881337]/50 border-rose-400 text-rose-900 dark:text-rose-200';
                             } else if (isSelected) {
-                              style = 'border-[#6D28D9] bg-[#EDE9FE] text-[#5B21B6]';
+                              style = 'border-[#6D28D9] bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD]';
                             }
 
                             return (
@@ -669,7 +669,7 @@ export default function WeeklyLessonsView({
                           })}
                         </div>
                         {quizAnswered && (
-                          <div className="p-3 rounded-2xl bg-[#F6F4FB] text-xs text-[#1E162B]">
+                          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#1F1A30] text-xs text-[#1E162B] dark:text-[#F4F1FA]">
                             <strong>Explanation:</strong> {activeLesson.quizQuestions[0].explanation}
                           </div>
                         )}
@@ -683,11 +683,11 @@ export default function WeeklyLessonsView({
 
           {/* Grouped Playlist of Week Lessons */}
           <div className="space-y-2.5">
-            <h3 className="font-display font-bold text-sm text-[#1E162B] px-0.5">
+            <h3 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] px-0.5">
               Week {weekNumber} Drills ({lessons.length})
             </h3>
 
-            <div className="bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden">
+            <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden">
               {lessons.map((lesson) => {
                 const isSelected = activeLesson?.id === lesson.id;
                 const isComp = isCourseLessonCompleted(lesson.id);
@@ -698,7 +698,9 @@ export default function WeeklyLessonsView({
                     key={lesson.id}
                     onClick={() => handleSelectLesson(lesson)}
                     className={`w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                      isSelected ? 'bg-[#FAF5FF]' : 'hover:bg-[#FAF9FD]'
+                      isSelected
+                        ? 'bg-[#FAF5FF] dark:bg-[#2E1F5E]/45'
+                        : 'hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -708,18 +710,18 @@ export default function WeeklyLessonsView({
                             ? 'bg-[#10B981] text-white'
                             : isSelected
                             ? 'bg-[#6D28D9] text-white'
-                            : 'bg-[#F0EDF8] text-[#6D28D9]'
+                            : 'bg-[#F0EDF8] dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD]'
                         }`}
                       >
                         {isComp ? <Check className="w-4 h-4 stroke-[3]" /> : `0${lesson.lessonOrder}`}
                       </div>
 
                       <div className="min-w-0">
-                        <div className="text-[11px] font-semibold text-[#6B607C] truncate">
+                        <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] truncate">
                           {lesson.topic} · {lesson.durationMinutes}m
                           {progressPct > 0 && !isComp ? ` · ${progressPct}%` : ''}
                         </div>
-                        <div className="font-display font-bold text-sm text-[#1E162B] truncate">
+                        <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
                           {lesson.title}
                         </div>
                       </div>
@@ -729,7 +731,7 @@ export default function WeeklyLessonsView({
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
                         isSelected
                           ? 'bg-[#6D28D9] text-white'
-                          : 'bg-[#F0EDF8] text-[#6D28D9]'
+                          : 'bg-[#F0EDF8] dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD]'
                       }`}
                     >
                       {isSelected && isPlaying ? 'Playing' : 'Watch'}

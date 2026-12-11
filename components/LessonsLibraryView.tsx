@@ -70,14 +70,14 @@ export default function LessonsLibraryView({
   };
 
   return (
-    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 text-[#1E162B]">
+    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Compact Header & Sort */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B]">
+          <h2 className="font-display font-bold text-lg sm:text-xl text-[#1E162B] dark:text-[#F4F1FA]">
             Video & Phonics
           </h2>
-          <p className="text-xs text-[#6B607C] tabular-nums">
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] tabular-nums">
             {filteredLessons.length} interactive drills
           </p>
         </div>
@@ -85,7 +85,7 @@ export default function LessonsLibraryView({
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'recommended' | 'duration' | 'level')}
-          className="px-3 py-1.5 text-xs font-bold bg-white border border-[#E4DFEF] rounded-xl text-[#1E162B] focus:outline-none cursor-pointer"
+          className="px-3 py-1.5 text-xs font-bold bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none cursor-pointer"
         >
           <option value="recommended">Curriculum Order</option>
           <option value="duration">Shortest First</option>
@@ -106,14 +106,14 @@ export default function LessonsLibraryView({
               className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                 levelFilter === lvl
                   ? 'bg-[#6D28D9] text-white border-b-2 border-[#4C1D95]'
-                  : 'bg-white border border-[#E4DFEF] text-[#6B607C] hover:text-[#1E162B]'
+                  : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
               }`}
             >
               {lvl}
             </button>
           ))}
 
-          <span className="w-px h-5 bg-[#E4DFEF] shrink-0 mx-0.5" />
+          <span className="w-px h-5 bg-[#E4DFEF] dark:bg-[#2E2646] shrink-0 mx-0.5" />
 
           {(['All', 'Free', 'Premium'] as const).map((acc) => (
             <button
@@ -124,8 +124,8 @@ export default function LessonsLibraryView({
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                 accessFilter === acc
-                  ? 'bg-[#1E162B] text-white'
-                  : 'bg-white border border-[#E4DFEF] text-[#6B607C] hover:text-[#1E162B]'
+                  ? 'bg-[#1E162B] dark:bg-[#6D28D9] text-white'
+                  : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
               }`}
             >
               {acc === 'Free' ? 'Free' : acc}
@@ -135,7 +135,7 @@ export default function LessonsLibraryView({
           {(levelFilter !== 'All' || accessFilter !== 'All' || topicFilter !== 'All' || searchQuery) && (
             <button
               onClick={resetFilters}
-              className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -153,8 +153,8 @@ export default function LessonsLibraryView({
               }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
                 topicFilter === t
-                  ? 'bg-[#EDE9FE] text-[#5B21B6] font-bold'
-                  : 'text-[#6B607C] hover:bg-white'
+                  ? 'bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD] font-bold'
+                  : 'text-[#6B607C] dark:text-[#A79BBF] hover:bg-white dark:hover:bg-[#171324]'
               }`}
             >
               {t}
@@ -167,7 +167,7 @@ export default function LessonsLibraryView({
       {filteredLessons.length > 0 ? (
         <>
           {/* Mobile Grouped List */}
-          <div className="sm:hidden bg-white rounded-3xl border border-[#E4DFEF] divide-y divide-[#F0EDF8] overflow-hidden">
+          <div className="sm:hidden bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden">
             {filteredLessons.map((lesson) => {
               const isDone = progress.completedLessonIds.includes(lesson.id);
               const canAccess = hasContentAccess(lesson.id, lesson.isPremium);
@@ -179,9 +179,9 @@ export default function LessonsLibraryView({
                     if (!canAccess) onRequestAccess(lesson);
                     else onOpenLesson(lesson);
                   }}
-                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FAF9FD] active:bg-[#F0EDF8] transition-colors cursor-pointer"
+                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] active:bg-[#F0EDF8] dark:active:bg-[#221C36] transition-colors cursor-pointer"
                 >
-                  <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#EDE9FE] shrink-0">
+                  <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#EDE9FE] dark:bg-[#2E1F5E] shrink-0">
                     <Image
                       src="/images/category_video_lessons.jpg"
                       alt={lesson.title}
@@ -189,10 +189,10 @@ export default function LessonsLibraryView({
                       referrerPolicy="no-referrer"
                       className="object-cover"
                     />
-                    <div className="absolute inset-0 bg-black/15 flex items-center justify-center">
-                      <div className="w-7 h-7 rounded-full bg-white/95 text-[#6D28D9] flex items-center justify-center shadow-xs">
+                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-full bg-white/95 dark:bg-[#171324]/95 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shadow-xs">
                         {!canAccess ? (
-                          <Lock className="w-3.5 h-3.5 text-amber-600" />
+                          <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         ) : (
                           <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                         )}
@@ -201,22 +201,28 @@ export default function LessonsLibraryView({
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="text-[11px] font-medium text-[#6B607C] truncate">
+                    <div className="text-[11px] font-medium text-[#6B607C] dark:text-[#A79BBF] truncate">
                       {lesson.level} · {lesson.durationMinutes}m ·{' '}
-                      <span className={lesson.isPremium ? 'text-amber-600 font-bold' : 'text-[#059669] font-bold'}>
+                      <span
+                        className={
+                          lesson.isPremium
+                            ? 'text-amber-600 dark:text-amber-400 font-bold'
+                            : 'text-[#059669] dark:text-[#34D399] font-bold'
+                        }
+                      >
                         {lesson.isPremium ? (isAdmin ? 'PRO · Unlocked' : 'PRO') : 'Free'}
                       </span>
                     </div>
-                    <h3 className="font-display font-bold text-sm text-[#1E162B] truncate mt-0.5">
+                    <h3 className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate mt-0.5">
                       {lesson.title}
                     </h3>
-                    <div className="text-[11px] text-[#6B607C] truncate">{lesson.topic}</div>
+                    <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">{lesson.topic}</div>
                   </div>
 
                   {isDone ? (
                     <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
                   ) : (
-                    <ChevronRight className="w-4 h-4 text-[#6B607C] shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] shrink-0" />
                   )}
                 </button>
               );
@@ -236,10 +242,10 @@ export default function LessonsLibraryView({
                     if (!canAccess) onRequestAccess(lesson);
                     else onOpenLesson(lesson);
                   }}
-                  className="group bg-white rounded-3xl border-2 border-[#E4DFEF] hover:border-[#6D28D9] border-b-4 overflow-hidden text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer flex flex-col justify-between"
+                  className="group bg-white dark:bg-[#171324] rounded-3xl border-2 border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6] border-b-4 overflow-hidden text-left active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer flex flex-col justify-between"
                 >
                   <div>
-                    <div className="relative aspect-video w-full bg-[#EDE9FE] overflow-hidden">
+                    <div className="relative aspect-video w-full bg-[#EDE9FE] dark:bg-[#2E1F5E] overflow-hidden">
                       <Image
                         src="/images/category_video_lessons.jpg"
                         alt={lesson.title}
@@ -247,10 +253,10 @@ export default function LessonsLibraryView({
                         referrerPolicy="no-referrer"
                         className="object-cover group-hover:scale-103 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-black/15 flex items-center justify-center">
-                        <div className="w-11 h-11 rounded-full bg-white/95 text-[#6D28D9] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                      <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-full bg-white/95 dark:bg-[#171324]/95 text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
                           {!canAccess ? (
-                            <Lock className="w-4.5 h-4.5 text-amber-600" />
+                            <Lock className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400" />
                           ) : (
                             <Play className="w-5 h-5 fill-current ml-0.5" />
                           )}
@@ -265,23 +271,23 @@ export default function LessonsLibraryView({
                     </div>
 
                     <div className="p-4 space-y-1">
-                      <div className="text-[11px] font-semibold text-[#6B607C] truncate">
+                      <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] truncate">
                         {lesson.level} · {lesson.durationMinutes}m · {lesson.topic}
                       </div>
-                      <h3 className="font-display font-bold text-base text-[#1E162B] group-hover:text-[#6D28D9] line-clamp-1">
+                      <h3 className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA] group-hover:text-[#6D28D9] dark:group-hover:text-[#C4B5FD] line-clamp-1">
                         {lesson.title}
                       </h3>
-                      <p className="text-xs text-[#6B607C] line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] line-clamp-2 leading-relaxed">
                         {lesson.description}
                       </p>
                     </div>
                   </div>
 
                   <div className="px-4 pb-4 flex items-center justify-between text-xs font-bold">
-                    <span className={lesson.isPremium ? 'text-amber-600' : 'text-[#059669]'}>
+                    <span className={lesson.isPremium ? 'text-amber-600 dark:text-amber-400' : 'text-[#059669] dark:text-[#34D399]'}>
                       {lesson.isPremium ? (isAdmin ? 'Premium (Unlocked)' : 'Premium') : 'Free Preview'}
                     </span>
-                    <span className="text-[#6D28D9] inline-flex items-center gap-1">
+                    <span className="text-[#6D28D9] dark:text-[#C4B5FD] inline-flex items-center gap-1">
                       <span>{!canAccess ? 'Request Access' : 'Watch'}</span>
                       <ChevronRight className="w-4 h-4" />
                     </span>
@@ -292,10 +298,10 @@ export default function LessonsLibraryView({
           </div>
         </>
       ) : (
-        <div className="p-8 bg-white rounded-3xl border border-[#E4DFEF] text-center space-y-3">
+        <div className="p-8 bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] text-center space-y-3">
           <AppMascot mood="thinking" size="md" className="mx-auto" />
-          <h3 className="font-display font-bold text-base text-[#1E162B]">No matching lessons</h3>
-          <p className="text-xs text-[#6B607C] max-w-xs mx-auto">
+          <h3 className="font-display font-bold text-base text-[#1E162B] dark:text-[#F4F1FA]">No matching lessons</h3>
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] max-w-xs mx-auto">
             Try clearing a filter to see all phonics and speech drills.
           </p>
           <button

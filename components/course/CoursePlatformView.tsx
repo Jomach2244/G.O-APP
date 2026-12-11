@@ -11,6 +11,7 @@ import { SchoolClass, CourseTerm, LastWatchedLesson, ContentItem } from '@/lib/t
 import { SCHOOL_CLASSES, COURSE_TERMS, setCourseLessonsStore } from '@/lib/courseData';
 import { FirestoreService } from '@/lib/firestoreService';
 import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
+import { useAuth } from '@/lib/authContext';
 
 interface CoursePlatformViewProps {
   onRequestAccess: (item: ContentItem) => void;
@@ -49,9 +50,12 @@ export default function CoursePlatformView({
     return resumeLessonFromParent ? resumeLessonFromParent.lessonId : null;
   });
 
+  const { currentUser } = useAuth();
+  const isAuthenticatedActive = Boolean(currentUser?.id && currentUser.status === 'active');
   const [lessonsVersion, setLessonsVersion] = useState(0);
 
   useEffect(() => {
+    if (!isAuthenticatedActive) return;
     let isMounted = true;
     const syncLessons = async () => {
       await Promise.resolve();
@@ -94,7 +98,7 @@ export default function CoursePlatformView({
         window.removeEventListener('gspeak_storage_update', handleStorageUpdate);
       }
     };
-  }, []);
+  }, [isAuthenticatedActive]);
 
   const handleSelectClass = (cls: SchoolClass) => {
     setSelectedClass(cls);
@@ -164,7 +168,7 @@ export default function CoursePlatformView({
   };
 
   return (
-    <div className="px-3.5 sm:px-6 py-3 sm:py-5 space-y-4 text-[#1E162B]">
+    <div className="px-3.5 sm:px-6 py-3 sm:py-5 space-y-4 text-[#1E162B] dark:text-[#F4F1FA]">
       <BreadcrumbNav
         selectedClass={selectedClass}
         selectedTerm={selectedTerm}

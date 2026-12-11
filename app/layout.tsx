@@ -86,12 +86,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     event.stopImmediatePropagation();
                   }
                 });
+                try {
+                  var savedTheme = window.localStorage.getItem('gspeak_theme_preference');
+                  var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                  var useDark = savedTheme === 'dark' || ((!savedTheme || savedTheme === 'system') && prefersDark);
+                  if (useDark) {
+                    document.documentElement.classList.add('dark');
+                    document.documentElement.style.colorScheme = 'dark';
+                  } else {
+                    document.documentElement.classList.remove('dark');
+                    document.documentElement.style.colorScheme = 'light';
+                  }
+                } catch (e) {}
               }
             `,
           }}
         />
       </head>
-      <body className="bg-[#F6F4FB] text-[#1E162B] font-sans antialiased" suppressHydrationWarning>
+      <body className="bg-[#F6F4FB] dark:bg-[#0D0B14] text-[#1E162B] dark:text-[#F4F1FA] font-sans antialiased transition-colors duration-200" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -14,7 +14,8 @@
         "updatedAt": { "type": "string", "maxLength": 100 },
         "learningLevel": { "type": "string", "maxLength": 50 },
         "photoUrl": { "type": "string", "maxLength": 500 },
-        "avatar": { "type": "string", "maxLength": 500 }
+        "avatar": { "type": "string", "maxLength": 500 },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] }
       },
       "required": ["id", "displayName", "email", "role", "status", "createdAt"]
     },

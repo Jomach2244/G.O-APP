@@ -170,29 +170,29 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
   );
 
   return (
-    <div className="bg-white rounded-3xl border border-[#E4DFEF] p-4 sm:p-6 space-y-4">
+    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-6 space-y-4">
       {/* Top Progress & Stats Bar */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD]">
               Round {currentRound + 1} of {ROUNDS_DATA.length}
             </div>
-            <h2 className="font-display font-extrabold text-lg text-[#1E162B]">Word Match</h2>
+            <h2 className="font-display font-extrabold text-lg text-[#1E162B] dark:text-[#F4F1FA]">Word Match</h2>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFFBEB] text-amber-800 tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#FFFBEB] dark:bg-[#78350F]/35 text-amber-800 dark:text-[#FCD34D] border border-transparent dark:border-[#B45309]/40 tabular-nums">
               <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
               <span>{score}</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] text-[#6B607C] tabular-nums">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF] tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               <span>{elapsed}s</span>
             </span>
             <button
               onClick={restartGame}
-              className="w-9 h-9 flex items-center justify-center text-[#6B607C] hover:text-[#6D28D9] hover:bg-[#F6F4FB] rounded-xl transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#F6F4FB] dark:hover:bg-[#221C36] rounded-xl transition-colors cursor-pointer"
               title="Restart"
             >
               <RotateCcw className="w-4 h-4" />
@@ -200,7 +200,7 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
           </div>
         </div>
 
-        <div className="w-full h-2.5 bg-[#F0EDF8] rounded-full overflow-hidden">
+        <div className="w-full h-2.5 bg-[#F0EDF8] dark:bg-[#221C36] rounded-full overflow-hidden">
           <div
             className="h-full bg-[#10B981] rounded-full transition-all duration-300"
             style={{ width: `${roundProgress}%` }}
@@ -210,9 +210,9 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
 
       {!isGameOver ? (
         <div className="space-y-3">
-          <p className="text-xs text-[#6B607C]">
-            Tap a <strong className="text-[#1E162B]">Word</strong> and its matching{' '}
-            <strong className="text-[#1E162B]">Meaning</strong>.
+          <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">
+            Tap a <strong className="text-[#1E162B] dark:text-[#F4F1FA]">Word</strong> and its matching{' '}
+            <strong className="text-[#1E162B] dark:text-[#F4F1FA]">Meaning</strong>.
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -222,15 +222,18 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
               const isWrong = wrongPair.includes(tile.key);
 
               let cardStyles =
-                'bg-white border-[#E4DFEF] border-b-[#D8D0E8] text-[#1E162B] hover:border-[#C4B5FD]';
+                'bg-white dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#2E2646] border-b-[#D8D0E8] dark:border-b-[#120F1D] text-[#1E162B] dark:text-[#F4F1FA] hover:border-[#C4B5FD] dark:hover:border-[#5B21B6]';
               if (isSelected) {
-                cardStyles = 'bg-[#EDE9FE] border-[#6D28D9] border-b-[#4C1D95] text-[#4C1D95]';
+                cardStyles =
+                  'bg-[#EDE9FE] dark:bg-[#2E1F5E] border-[#6D28D9] dark:border-[#8B5CF6] border-b-[#4C1D95] text-[#4C1D95] dark:text-[#EDE9FE]';
               }
               if (isMatched) {
-                cardStyles = 'bg-[#ECFDF5] border-[#6EE7B7] border-b-[#10B981] text-[#047857] opacity-65';
+                cardStyles =
+                  'bg-[#ECFDF5] dark:bg-[#064E3B]/45 border-[#6EE7B7] dark:border-[#059669]/60 border-b-[#10B981] text-[#047857] dark:text-[#6EE7B7] opacity-65';
               }
               if (isWrong) {
-                cardStyles = 'bg-rose-50 border-rose-400 border-b-rose-500 text-rose-900 animate-shake';
+                cardStyles =
+                  'bg-rose-50 dark:bg-[#881337]/45 border-rose-400 dark:border-[#E11D48] border-b-rose-500 text-rose-900 dark:text-[#FDA4AF] animate-shake';
               }
 
               return (
@@ -248,20 +251,20 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
                   className={`relative flex flex-col justify-between p-3 sm:p-4 rounded-2xl border-2 border-b-4 text-left min-h-[84px] sm:min-h-[98px] active:border-b-2 active:translate-y-[2px] transition-all cursor-pointer select-none ${cardStyles}`}
                 >
                   <div className="flex items-center justify-between w-full mb-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B607C]">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B607C] dark:text-[#A79BBF]">
                       {tile.type === 'word' ? 'Word' : 'Meaning'}
                     </span>
                     {tile.type === 'word' && (
                       <button
                         type="button"
                         onClick={(e) => speakWord(tile.text, e)}
-                        className="p-1 text-[#6D28D9] hover:bg-white rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-[#6D28D9] dark:text-[#C4B5FD] hover:bg-white dark:hover:bg-[#2E1F5E] rounded-lg transition-colors cursor-pointer"
                         title="Listen"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                       </button>
                     )}
-                    {isMatched && <CheckCircle2 className="w-4 h-4 text-[#10B981]" />}
+                    {isMatched && <CheckCircle2 className="w-4 h-4 text-[#10B981] dark:text-[#6EE7B7]" />}
                   </div>
 
                   <div className="font-display font-bold text-xs sm:text-sm leading-snug">
@@ -269,7 +272,7 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
                   </div>
 
                   {tile.phonetic && (
-                    <div className="text-[10px] sm:text-xs text-[#6B607C] font-mono mt-1">
+                    <div className="text-[10px] sm:text-xs text-[#6B607C] dark:text-[#A79BBF] font-mono mt-1">
                       {tile.phonetic}
                     </div>
                   )}
@@ -286,30 +289,30 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
         >
           <AppMascot mood="cheering" size="lg" className="mx-auto" />
           <div>
-            <h3 className="font-display font-extrabold text-xl text-[#1E162B]">
+            <h3 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
               Magnificent Matching!
             </h3>
-            <p className="text-xs sm:text-sm text-[#6B607C] mt-1">
+            <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] mt-1">
               You paired every word cleanly!
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5 max-w-sm mx-auto">
-            <div className="bg-[#F6F4FB] p-3 rounded-2xl">
-              <div className="text-[11px] text-[#6B607C]">Score</div>
-              <div className="font-display font-extrabold text-base text-[#6D28D9] tabular-nums">
+            <div className="bg-[#F6F4FB] dark:bg-[#221C36] p-3 rounded-2xl border border-transparent dark:border-[#2E2646]">
+              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">Score</div>
+              <div className="font-display font-extrabold text-base text-[#6D28D9] dark:text-[#C4B5FD] tabular-nums">
                 {score}
               </div>
             </div>
-            <div className="bg-[#F6F4FB] p-3 rounded-2xl">
-              <div className="text-[11px] text-[#6B607C]">Tries</div>
-              <div className="font-display font-extrabold text-base text-[#1E162B] tabular-nums">
+            <div className="bg-[#F6F4FB] dark:bg-[#221C36] p-3 rounded-2xl border border-transparent dark:border-[#2E2646]">
+              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">Tries</div>
+              <div className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA] tabular-nums">
                 {tries}
               </div>
             </div>
-            <div className="bg-[#F6F4FB] p-3 rounded-2xl">
-              <div className="text-[11px] text-[#6B607C]">Time</div>
-              <div className="font-display font-extrabold text-base text-[#1E162B] tabular-nums">
+            <div className="bg-[#F6F4FB] dark:bg-[#221C36] p-3 rounded-2xl border border-transparent dark:border-[#2E2646]">
+              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">Time</div>
+              <div className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA] tabular-nums">
                 {elapsed}s
               </div>
             </div>
@@ -326,7 +329,7 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
             {onExit && (
               <button
                 onClick={onExit}
-                className="px-5 py-2.5 bg-white border-2 border-[#E4DFEF] border-b-4 text-[#1E162B] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
+                className="px-5 py-2.5 bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 Done
               </button>

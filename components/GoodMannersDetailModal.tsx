@@ -143,31 +143,31 @@ export default function GoodMannersDetailModal({
           exit={{ opacity: 0, y: 36 }}
           transition={{ type: 'spring', stiffness: 360, damping: 32 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] overflow-hidden max-h-[92dvh] flex flex-col"
+          className="relative w-full max-w-2xl bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden max-h-[92dvh] flex flex-col"
         >
-          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD]">
-            <div className="w-10 h-1 bg-[#D8D0E8] rounded-full" />
+          <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
+            <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
           </div>
 
-          <div className="flex items-center justify-between px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#E4DFEF] bg-[#FAF9FD] shrink-0">
+          <div className="flex items-center justify-between px-4 py-2.5 sm:px-5 sm:py-3.5 border-b border-[#E4DFEF] dark:border-[#2E2646] bg-[#FAF9FD] dark:bg-[#120F1D] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#E11D48] truncate">
+              <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#E11D48] dark:text-[#FDA4AF] truncate">
                 {item.topic}
               </span>
-              <span className="text-xs text-[#6B607C]">·</span>
-              <span className="text-[11px] sm:text-xs font-semibold text-[#6B607C] shrink-0">
+              <span className="text-xs text-[#6B607C] dark:text-[#A79BBF]">·</span>
+              <span className="text-[11px] sm:text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF] shrink-0">
                 {item.durationMinutes} min
               </span>
             </div>
             <button
               onClick={onClose}
-              className="w-9 h-9 text-[#6B607C] hover:text-[#1E162B] hover:bg-[#F0EDF8] rounded-xl transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+              className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] hover:bg-[#F0EDF8] dark:hover:bg-[#221C36] rounded-xl transition-colors flex items-center justify-center shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 bg-[#F6F4FB]">
+          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 bg-[#F6F4FB] dark:bg-[#0D0B14]">
             {/* Visual Stage */}
             <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#BE123C] to-[#E11D48] p-5 sm:p-7 text-white shadow-sm flex flex-col items-center justify-center text-center border-b-4 border-[#9F1239]">
               {verifyingAccess ? (
@@ -229,12 +229,12 @@ export default function GoodMannersDetailModal({
             </div>
 
             {/* Title & Tactile Actions */}
-            <div className="bg-white p-4 rounded-2xl border-2 border-[#E4DFEF] space-y-3">
+            <div className="bg-white dark:bg-[#171324] p-4 rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] space-y-3">
               <div>
-                <h2 className="font-display text-base sm:text-lg font-extrabold text-[#1E162B] leading-snug">
+                <h2 className="font-display text-base sm:text-lg font-extrabold text-[#1E162B] dark:text-[#F4F1FA] leading-snug">
                   {item.title}
                 </h2>
-                <p className="text-xs sm:text-sm text-[#6B607C] mt-1 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[#6B607C] dark:text-[#A79BBF] mt-1 leading-relaxed">
                   {item.description}
                 </p>
               </div>
@@ -248,8 +248,8 @@ export default function GoodMannersDetailModal({
                     }}
                     className={`flex-1 sm:flex-none min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold border-2 border-b-4 flex items-center justify-center gap-1.5 active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer ${
                       bookmarked
-                        ? 'bg-[#FFE4E6] text-[#E11D48] border-[#FDA4AF]'
-                        : 'bg-white text-[#6B607C] border-[#E4DFEF] hover:border-[#E11D48]'
+                        ? 'bg-[#FFE4E6] dark:bg-[#881337]/50 text-[#E11D48] dark:text-[#FDA4AF] border-[#FDA4AF] dark:border-[#FB7185]'
+                        : 'bg-white dark:bg-[#1F1A30] text-[#6B607C] dark:text-[#A79BBF] border-[#E4DFEF] dark:border-[#3D325B] hover:border-[#E11D48] dark:hover:border-[#FB7185]'
                     }`}
                   >
                     <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} />
@@ -276,8 +276,8 @@ export default function GoodMannersDetailModal({
             </div>
 
             {/* Key Understanding Preview */}
-            <div className="bg-white p-4 rounded-2xl border-2 border-[#E4DFEF]">
-              <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#E11D48] mb-2.5">
+            <div className="bg-white dark:bg-[#171324] p-4 rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646]">
+              <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#E11D48] dark:text-[#FDA4AF] mb-2.5">
                 Key Understanding
               </h4>
               <div className="space-y-2">
@@ -285,7 +285,7 @@ export default function GoodMannersDetailModal({
                   'Understand how empathy makes others feel valued',
                   'Respond with polite, calm speech in challenging moments',
                 ]).map((obj, i) => (
-                  <div key={i} className="flex items-start gap-2.5 text-xs font-medium text-[#1E162B]">
+                  <div key={i} className="flex items-start gap-2.5 text-xs font-medium text-[#1E162B] dark:text-[#F4F1FA]">
                     <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
                     <span>{obj}</span>
                   </div>
@@ -298,37 +298,37 @@ export default function GoodMannersDetailModal({
               <>
                 {practicalExamples && practicalExamples.length > 0 && (
                   <div className="space-y-2.5">
-                    <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#6B607C] px-1">
+                    <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#6B607C] dark:text-[#A79BBF] px-1">
                       Everyday Practice Scenarios
                     </h4>
                     {practicalExamples.map((ex, idx) => (
                       <div key={idx} className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        <div className="p-3.5 bg-[#ECFDF5] border-2 border-emerald-200 rounded-2xl">
-                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 mb-1">
+                        <div className="p-3.5 bg-[#ECFDF5] dark:bg-[#064E3B]/40 border-2 border-emerald-200 dark:border-emerald-700/60 rounded-2xl">
+                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-[#6EE7B7] mb-1">
                             <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
                             <span>POLITE BEHAVIOR</span>
                           </div>
-                          <p className="text-xs text-emerald-950 font-medium leading-relaxed">{ex.good}</p>
+                          <p className="text-xs text-emerald-950 dark:text-emerald-100 font-medium leading-relaxed">{ex.good}</p>
                         </div>
 
-                        <div className="p-3.5 bg-[#FFE4E6] border-2 border-rose-200 rounded-2xl">
-                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-rose-800 mb-1">
-                            <XCircle className="w-3.5 h-3.5 text-[#E11D48]" />
+                        <div className="p-3.5 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-rose-700/60 rounded-2xl">
+                          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-rose-800 dark:text-[#FDA4AF] mb-1">
+                            <XCircle className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FB7185]" />
                             <span>WHAT TO AVOID</span>
                           </div>
-                          <p className="text-xs text-rose-950 font-medium leading-relaxed">{ex.avoid}</p>
+                          <p className="text-xs text-rose-950 dark:text-rose-100 font-medium leading-relaxed">{ex.avoid}</p>
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
 
-                <div className="p-4 bg-white rounded-2xl border-2 border-[#E4DFEF]">
-                  <div className="flex items-center gap-1.5 font-display text-xs font-extrabold text-[#6D28D9] mb-1.5">
+                <div className="p-4 bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646]">
+                  <div className="flex items-center gap-1.5 font-display text-xs font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] mb-1.5">
                     <Sparkles className="w-4 h-4" />
                     <span>Personal Reflection</span>
                   </div>
-                  <p className="text-xs text-[#1E162B] font-semibold leading-relaxed mb-3">
+                  <p className="text-xs text-[#1E162B] dark:text-[#F4F1FA] font-semibold leading-relaxed mb-3">
                     {reflectionQuestions?.[0] ||
                       'How did showing good manners help you make a friend or make your home happier recently?'}
                   </p>
@@ -340,7 +340,7 @@ export default function GoodMannersDetailModal({
                         value={reflectionAnswer}
                         onChange={(e) => setReflectionAnswer(e.target.value)}
                         placeholder="Write your short reflection here..."
-                        className="w-full text-xs p-3 bg-[#F6F4FB] border-2 border-[#E4DFEF] rounded-xl focus:outline-none focus:border-[#6D28D9] text-[#1E162B] placeholder:text-[#6B607C]"
+                        className="w-full text-xs p-3 bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-xl focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
                       />
                       <div className="flex justify-end">
                         <button
@@ -353,7 +353,7 @@ export default function GoodMannersDetailModal({
                       </div>
                     </form>
                   ) : (
-                    <div className="p-3 bg-[#ECFDF5] border-2 border-emerald-200 rounded-xl text-xs font-semibold text-emerald-800 flex items-center gap-2">
+                    <div className="p-3 bg-[#ECFDF5] dark:bg-[#064E3B]/45 border-2 border-emerald-200 dark:border-emerald-700/60 rounded-xl text-xs font-semibold text-emerald-800 dark:text-[#6EE7B7] flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0" />
                       <span>Reflection recorded in your learning log!</span>
                     </div>
@@ -361,12 +361,12 @@ export default function GoodMannersDetailModal({
                 </div>
               </>
             ) : !verifyingAccess ? (
-              <div className="p-4 bg-white rounded-2xl border-2 border-dashed border-[#FDA4AF] text-center space-y-2">
-                <Lock className="w-5 h-5 text-[#E11D48] mx-auto" />
-                <div className="text-xs font-bold text-[#1E162B]">
+              <div className="p-4 bg-white dark:bg-[#171324] rounded-2xl border-2 border-dashed border-[#FDA4AF] dark:border-[#BE123C]/70 text-center space-y-2">
+                <Lock className="w-5 h-5 text-[#E11D48] dark:text-[#FDA4AF] mx-auto" />
+                <div className="text-xs font-bold text-[#1E162B] dark:text-[#F4F1FA]">
                   Practice Scenarios & Personal Reflection Locked
                 </div>
-                <p className="text-[11px] text-[#6B607C]">
+                <p className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">
                   Unlock this Good Manners module via administrator approval to access scenarios and exercises.
                 </p>
               </div>
@@ -375,7 +375,7 @@ export default function GoodMannersDetailModal({
             {/* Related Topics */}
             {related.length > 0 && (
               <div>
-                <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#6B607C] px-1 mb-2">
+                <h4 className="font-display text-xs font-extrabold uppercase tracking-wider text-[#6B607C] dark:text-[#A79BBF] px-1 mb-2">
                   Related Manners
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -386,15 +386,15 @@ export default function GoodMannersDetailModal({
                         soundFx.playClick();
                         onSelectItem(rel);
                       }}
-                      className="p-3 bg-white border-2 border-[#E4DFEF] border-b-4 hover:border-[#E11D48] rounded-2xl text-left transition-all flex items-center justify-between group cursor-pointer"
+                      className="p-3 bg-white dark:bg-[#171324] border-2 border-[#E4DFEF] dark:border-[#2E2646] border-b-4 hover:border-[#E11D48] dark:hover:border-[#FB7185] rounded-2xl text-left transition-all flex items-center justify-between group cursor-pointer"
                     >
                       <div className="min-w-0 pr-2">
-                        <div className="font-display text-xs font-extrabold text-[#1E162B] truncate group-hover:text-[#E11D48]">
+                        <div className="font-display text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA] truncate group-hover:text-[#E11D48] dark:group-hover:text-[#FDA4AF]">
                           {rel.title}
                         </div>
-                        <div className="text-[11px] font-medium text-[#6B607C]">{rel.durationMinutes} mins</div>
+                        <div className="text-[11px] font-medium text-[#6B607C] dark:text-[#A79BBF]">{rel.durationMinutes} mins</div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-[#6B607C] group-hover:text-[#E11D48] shrink-0" />
+                      <ArrowRight className="w-4 h-4 text-[#6B607C] dark:text-[#A79BBF] group-hover:text-[#E11D48] dark:group-hover:text-[#FDA4AF] shrink-0" />
                     </button>
                   ))}
                 </div>

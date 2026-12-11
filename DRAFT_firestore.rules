@@ -93,7 +93,8 @@ service cloud.firestore {
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100)) &&
         (!('learningLevel' in data) || (data.learningLevel is string && data.learningLevel.size() <= 50)) &&
         (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
-        (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500));
+        (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 500)) &&
+        (!('themePreference' in data) || data.themePreference in ['light', 'dark', 'system']);
     }
 
     function isValidProgress(data) {
@@ -326,7 +327,7 @@ service cloud.firestore {
             incoming().email == existing().email &&
             incoming().role == existing().role &&
             incoming().status == existing().status &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'learningLevel', 'photoUrl', 'avatar', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'learningLevel', 'photoUrl', 'avatar', 'themePreference', 'updatedAt'])
           )
         );
       allow delete: if isValidId(userId) && isOwner();
@@ -349,17 +350,19 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && (request.auth.uid == userId || isOwner());
     }
 
-    // 3. School Course Lessons
+    // 3. School Course Lessons (Authenticated active access only)
     match /courseLessons/{lessonId} {
-      allow get, list: if true;
+      allow get: if isValidId(lessonId) && isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isValidId(lessonId) && isContentAdmin() && isValidCourseLesson(incoming()) && incoming().id == lessonId;
       allow update: if isValidId(lessonId) && isContentAdmin() && isValidCourseLesson(incoming()) && incoming().id == existing().id;
       allow delete: if isValidId(lessonId) && isContentAdmin();
     }
 
-    // 4. Public Content Catalog (metadata)
+    // 4. Content Catalog (Authenticated access only)
     match /content/{contentId} {
-      allow get, list: if true;
+      allow get: if isValidId(contentId) && isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isValidId(contentId) && isContentAdmin() && isValidContentItem(incoming()) && incoming().id == contentId;
       allow update: if isValidId(contentId) && isContentAdmin() && isValidContentItem(incoming()) && incoming().id == existing().id;
       allow delete: if isValidId(contentId) && isContentAdmin();
@@ -367,7 +370,7 @@ service cloud.firestore {
 
     // 5. Protected Content Payload (media URLs, full notes, scenarios, quizzes for premium items)
     match /protectedContent/{contentId} {
-      allow get: if isValidId(contentId) && (
+      allow get: if isValidId(contentId) && isSignedIn() && (
         isAdmin() ||
         isFreeContent(contentId) ||
         (hasActiveUserDoc() && hasActiveContentAccess(request.auth.uid, contentId))
@@ -443,9 +446,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // 11. Application Settings (Public read for school branding/toggles, Owner write)
+    // 11. Application Settings (Single global branding readable for login screen, listing restricted to signed-in users, Owner write)
     match /appSettings/{settingId} {
-      allow get, list: if true;
+      allow get: if isValidId(settingId);
+      allow list: if isSignedIn();
       allow create: if isValidId(settingId) && isOwner() && isValidAppSettings(incoming()) && incoming().id == settingId;
       allow update: if isValidId(settingId) && isOwner() && isValidAppSettings(incoming()) && incoming().id == existing().id;
       allow delete: if isValidId(settingId) && isOwner();
