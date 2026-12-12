@@ -10,7 +10,6 @@ import AppTopBar from '@/components/app/AppTopBar';
 import AppMobileNav from '@/components/app/AppMobileNav';
 import { AppMascot, CircularProgressRing } from '@/components/app/AppMascot';
 import DailyHubView from '@/components/app/DailyHubView';
-import QuickSearchModal from '@/components/app/QuickSearchModal';
 import CoursePlatformView from '@/components/course/CoursePlatformView';
 import LessonsLibraryView from '@/components/LessonsLibraryView';
 import MannersLibraryView from '@/components/MannersLibraryView';
@@ -24,7 +23,7 @@ import NotificationDrawer from '@/components/NotificationDrawer';
 import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
 import { INITIAL_LESSONS, INITIAL_MANNERS } from '@/lib/storage';
 import { useClientValue } from '@/lib/useClientValue';
-import { ContentItem, SchoolClass, LastWatchedLesson } from '@/lib/types';
+import { ContentItem, LastWatchedLesson } from '@/lib/types';
 import { computeLearningStats } from '@/lib/gamification';
 import { soundFx } from '@/lib/soundEffects';
 
@@ -164,10 +163,8 @@ function DesktopCompanionPanel({
 function MainApp() {
   const { authLoading } = useAuth();
   const [currentTab, setCurrentTab] = useState<AppNavTab>('home');
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Modals & Drawers
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -188,7 +185,6 @@ function MainApp() {
   const [payLaterItem, setPayLaterItem] = useState<ContentItem | null>(null);
 
   // Deep linking into CoursePlatformView
-  const [curriculumSelectedClass, setCurriculumSelectedClass] = useState<SchoolClass | null>(null);
   const [curriculumResumeLesson, setCurriculumResumeLesson] = useState<LastWatchedLesson | null>(null);
 
   // Synchronized catalog items
@@ -232,18 +228,6 @@ function MainApp() {
     };
   }, [lessons, manners]);
 
-  // Global keyboard shortcut: Cmd+K / Ctrl+K opens quick command palette
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const handleOpenAuth = (mode: 'signin' | 'signup' = 'signin') => {
     setAuthMode(mode);
     setIsAuthOpen(true);
@@ -262,16 +246,8 @@ function MainApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSelectClassFromSearch = (schoolClass: SchoolClass) => {
-    setCurriculumSelectedClass(schoolClass);
-    setCurriculumResumeLesson(null);
-    setCurrentTab('curriculum');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleResumeCourseLesson = (lastWatched: LastWatchedLesson) => {
     setCurriculumResumeLesson(lastWatched);
-    setCurriculumSelectedClass(null);
     setCurrentTab('curriculum');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -292,7 +268,6 @@ function MainApp() {
         <AppTopBar
           currentTab={currentTab}
           onNavigate={handleNavigate}
-          onOpenSearch={() => setIsSearchOpen(true)}
           onOpenNotifications={() => setIsNotificationsOpen(true)}
           onOpenAuth={handleOpenAuth}
           soundEnabled={soundEnabled}
@@ -301,7 +276,7 @@ function MainApp() {
 
         <div className="flex-1 flex justify-center">
           {/* Primary App Screen Area */}
-          <main className="flex-1 min-w-0 overflow-x-hidden pb-24 md:pb-10 max-w-3xl xl:max-w-[780px]">
+          <main className="flex-1 min-w-0 overflow-x-clip pb-28 md:pb-10 max-w-3xl xl:max-w-[780px]">
             {authLoading && currentTab === 'home' ? (
               <div className="px-4 py-5 space-y-4">
                 <div className="h-24 rounded-3xl bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] animate-pulse" />
@@ -334,14 +309,9 @@ function MainApp() {
 
                   {currentTab === 'curriculum' && (
                     <CoursePlatformView
-                      key={
-                        curriculumSelectedClass?.id ||
-                        curriculumResumeLesson?.lessonId ||
-                        'curriculum-default'
-                      }
+                      key={curriculumResumeLesson?.lessonId || 'curriculum-default'}
                       onRequestAccess={(les) => handleOpenPayLater(les)}
                       onOpenGamesTab={() => handleNavigate('games')}
-                      selectedClassFromParent={curriculumSelectedClass}
                       resumeLessonFromParent={curriculumResumeLesson}
                     />
                   )}
@@ -351,8 +321,6 @@ function MainApp() {
                       lessons={lessons}
                       onOpenLesson={(les) => setSelectedLesson(les)}
                       onRequestAccess={(les) => handleOpenPayLater(les)}
-                      searchQuery={searchQuery}
-                      onSearchChange={setSearchQuery}
                     />
                   )}
 
@@ -361,8 +329,6 @@ function MainApp() {
                       manners={manners}
                       onOpenManners={(item) => setSelectedManners(item)}
                       onRequestAccess={(item) => handleOpenPayLater(item)}
-                      searchQuery={searchQuery}
-                      onSearchChange={setSearchQuery}
                     />
                   )}
 
@@ -390,17 +356,7 @@ function MainApp() {
       {/* 3. Persistent Mobile Bottom App Dock */}
       <AppMobileNav currentTab={currentTab} onNavigate={handleNavigate} />
 
-      {/* 4. Global Quick Search Sheet */}
-      <QuickSearchModal
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onSelectClass={handleSelectClassFromSearch}
-        onSelectLesson={(les) => setSelectedLesson(les)}
-        onSelectManners={(m) => setSelectedManners(m)}
-        onSelectGamesTab={() => handleNavigate('games')}
-      />
-
-      {/* 5. Interactive Content Sheets & Drawers */}
+      {/* 4. Interactive Content Sheets & Drawers */}
       <VideoPlayerModal
         lesson={selectedLesson}
         onClose={() => setSelectedLesson(null)}

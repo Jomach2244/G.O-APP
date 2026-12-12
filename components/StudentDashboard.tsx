@@ -103,9 +103,9 @@ export default function StudentDashboard({
   return (
     <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Profile Hero Header */}
-      <section className="bg-[#6D28D9] dark:bg-[#5B21B6] text-white rounded-3xl p-4 sm:p-6 border-b-4 border-[#4C1D95] dark:border-[#3B0764] flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#171324] text-[#6D28D9] dark:text-[#C4B5FD] font-display font-extrabold text-xl flex items-center justify-center shrink-0 border-b-3 border-purple-200 dark:border-[#2E2646]">
+      <section className="bg-[#6D28D9] dark:bg-[#5B21B6] text-white rounded-3xl p-4 sm:p-6 border-b-4 border-[#4C1D95] dark:border-[#3B0764] flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-white dark:bg-[#171324] text-[#6D28D9] dark:text-[#C4B5FD] font-display font-extrabold text-xl flex items-center justify-center shrink-0 border-b-3 border-purple-200 dark:border-[#2E2646]">
             {currentUser.displayName[0]?.toUpperCase() || 'L'}
           </div>
           <div className="min-w-0">
@@ -332,7 +332,7 @@ export default function StudentDashboard({
       {/* Sign Out */}
       <button
         onClick={() => logout()}
-        className="w-full py-3 bg-white dark:bg-[#171324] hover:bg-rose-50 dark:hover:bg-[#881337]/30 text-[#E11D48] dark:text-[#FDA4AF] border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        className="w-full min-h-[46px] py-3 bg-white dark:bg-[#171324] hover:bg-rose-50 dark:hover:bg-[#881337]/30 text-[#E11D48] dark:text-[#FDA4AF] border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
       >
         <LogOut className="w-4 h-4" />
         <span>Sign Out</span>

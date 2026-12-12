@@ -12,16 +12,12 @@ interface LessonsLibraryViewProps {
   lessons: ContentItem[];
   onOpenLesson: (lesson: ContentItem) => void;
   onRequestAccess: (lesson: ContentItem) => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
 }
 
 export default function LessonsLibraryView({
   lessons,
   onOpenLesson,
   onRequestAccess,
-  searchQuery,
-  onSearchChange,
 }: LessonsLibraryViewProps) {
   const { progress, isAdmin, hasContentAccess } = useAuth();
   const [levelFilter, setLevelFilter] = useState<'All' | LearningLevel>('All');
@@ -38,10 +34,6 @@ export default function LessonsLibraryView({
   const filteredLessons = useMemo(() => {
     return lessons
       .filter((l) => {
-        const matchesSearch =
-          l.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          l.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          l.topic.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesLevel = levelFilter === 'All' || l.level === levelFilter;
         const matchesTopic = topicFilter === 'All' || l.topic === topicFilter;
         const matchesAccess =
@@ -49,7 +41,7 @@ export default function LessonsLibraryView({
           (accessFilter === 'Free' && !l.isPremium) ||
           (accessFilter === 'Premium' && l.isPremium);
 
-        return matchesSearch && matchesLevel && matchesTopic && matchesAccess;
+        return matchesLevel && matchesTopic && matchesAccess;
       })
       .sort((a, b) => {
         if (sortBy === 'duration') return (a.durationMinutes || 0) - (b.durationMinutes || 0);
@@ -59,14 +51,13 @@ export default function LessonsLibraryView({
         }
         return 0;
       });
-  }, [lessons, searchQuery, levelFilter, topicFilter, accessFilter, sortBy]);
+  }, [lessons, levelFilter, topicFilter, accessFilter, sortBy]);
 
   const resetFilters = () => {
     soundFx.playClick();
     setLevelFilter('All');
     setTopicFilter('All');
     setAccessFilter('All');
-    onSearchChange('');
   };
 
   return (
@@ -85,7 +76,7 @@ export default function LessonsLibraryView({
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'recommended' | 'duration' | 'level')}
-          className="px-3 py-1.5 text-xs font-bold bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none cursor-pointer"
+          className="px-3 py-2 text-xs font-bold bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none cursor-pointer min-h-[38px]"
         >
           <option value="recommended">Curriculum Order</option>
           <option value="duration">Shortest First</option>
@@ -103,7 +94,7 @@ export default function LessonsLibraryView({
                 soundFx.playClick();
                 setLevelFilter(lvl);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
+              className={`px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                 levelFilter === lvl
                   ? 'bg-[#6D28D9] text-white border-b-2 border-[#4C1D95]'
                   : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
@@ -122,7 +113,7 @@ export default function LessonsLibraryView({
                 soundFx.playClick();
                 setAccessFilter(acc);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
+              className={`px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                 accessFilter === acc
                   ? 'bg-[#1E162B] dark:bg-[#6D28D9] text-white'
                   : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
@@ -132,10 +123,10 @@ export default function LessonsLibraryView({
             </button>
           ))}
 
-          {(levelFilter !== 'All' || accessFilter !== 'All' || topicFilter !== 'All' || searchQuery) && (
+          {(levelFilter !== 'All' || accessFilter !== 'All' || topicFilter !== 'All') && (
             <button
               onClick={resetFilters}
-              className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              className="px-2.5 min-h-[36px] text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -151,7 +142,7 @@ export default function LessonsLibraryView({
                 soundFx.playClick();
                 setTopicFilter(t);
               }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
+              className={`px-3 min-h-[32px] rounded-lg text-[11px] font-semibold shrink-0 transition-colors cursor-pointer ${
                 topicFilter === t
                   ? 'bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD] font-bold'
                   : 'text-[#6B607C] dark:text-[#A79BBF] hover:bg-white dark:hover:bg-[#171324]'
@@ -179,11 +170,11 @@ export default function LessonsLibraryView({
                     if (!canAccess) onRequestAccess(lesson);
                     else onOpenLesson(lesson);
                   }}
-                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] active:bg-[#F0EDF8] dark:active:bg-[#221C36] transition-colors cursor-pointer"
+                  className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] active:bg-[#F0EDF8] dark:active:bg-[#221C36] transition-colors cursor-pointer"
                 >
                   <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#EDE9FE] dark:bg-[#2E1F5E] shrink-0">
                     <Image
-                      src="/images/category_video_lessons.jpg"
+                      src={lesson.thumbnail || '/images/category_video_lessons.jpg'}
                       alt={lesson.title}
                       fill
                       referrerPolicy="no-referrer"
@@ -247,7 +238,7 @@ export default function LessonsLibraryView({
                   <div>
                     <div className="relative aspect-video w-full bg-[#EDE9FE] dark:bg-[#2E1F5E] overflow-hidden">
                       <Image
-                        src="/images/category_video_lessons.jpg"
+                        src={lesson.thumbnail || '/images/category_video_lessons.jpg'}
                         alt={lesson.title}
                         fill
                         referrerPolicy="no-referrer"

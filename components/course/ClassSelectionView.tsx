@@ -145,14 +145,14 @@ export default function ClassSelectionView({
         <div
           role="tablist"
           aria-label="Filter classes by stage"
-          className="flex items-center gap-1 p-1 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-x-auto no-scrollbar self-start sm:self-auto max-w-full"
+          className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] w-full sm:w-auto"
         >
           {(
             [
-              { key: 'All', label: 'All (16)' },
-              { key: 'Early Years', label: 'Early Years' },
-              { key: 'Primary', label: 'Primary' },
-              { key: 'Secondary', label: 'Secondary' },
+              { key: 'All', label: 'All (16)', shortLabel: 'All' },
+              { key: 'Early Years', label: 'Early Years', shortLabel: 'Early' },
+              { key: 'Primary', label: 'Primary', shortLabel: 'Primary' },
+              { key: 'Secondary', label: 'Secondary', shortLabel: 'Secondary' },
             ] as const
           ).map((tab) => {
             const isActive = filterStage === tab.key;
@@ -165,7 +165,7 @@ export default function ClassSelectionView({
                   soundFx.playClick();
                   setFilterStage(tab.key);
                 }}
-                className={`relative px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[34px] ${
+                className={`relative px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors cursor-pointer whitespace-nowrap min-h-[36px] text-center ${
                   isActive ? 'text-white' : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
                 }`}
               >
@@ -176,7 +176,8 @@ export default function ClassSelectionView({
                     transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                   />
                 )}
-                <span className="relative z-10">{tab.label}</span>
+                <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
+                <span className="relative z-10 hidden sm:inline">{tab.label}</span>
               </button>
             );
           })}

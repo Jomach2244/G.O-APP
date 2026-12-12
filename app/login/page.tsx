@@ -175,7 +175,7 @@ function LoginScreenContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] text-[#1E162B] dark:text-[#F4F1FA] flex flex-col justify-between p-4 sm:p-6 transition-colors">
+    <div className="min-h-screen bg-[#F6F4FB] dark:bg-[#0D0B14] text-[#1E162B] dark:text-[#F4F1FA] flex flex-col justify-between p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] transition-colors">
       {/* Compact App Top Row */}
       <header className="w-full max-w-md mx-auto flex items-center justify-between py-1">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -214,7 +214,7 @@ function LoginScreenContent() {
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
-                className={`py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer ${
+                className={`min-h-[44px] py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer ${
                   mode === 'signin'
                     ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] shadow-xs'
                     : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] border border-transparent'
@@ -225,7 +225,7 @@ function LoginScreenContent() {
               <button
                 type="button"
                 onClick={() => switchMode('signup')}
-                className={`py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer ${
+                className={`min-h-[44px] py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer ${
                   mode === 'signup'
                     ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] shadow-xs'
                     : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] border border-transparent'
@@ -292,7 +292,7 @@ function LoginScreenContent() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="student@example.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -319,14 +319,14 @@ function LoginScreenContent() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter your password"
-                        className="w-full pl-10 pr-10 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full pl-10 pr-11 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-3 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] cursor-pointer"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -366,7 +366,7 @@ function LoginScreenContent() {
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder="Amina Bello"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -384,7 +384,7 @@ function LoginScreenContent() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="amina@example.com"
-                        className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -401,7 +401,7 @@ function LoginScreenContent() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Min 6 chars"
-                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full px-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -415,7 +415,7 @@ function LoginScreenContent() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-type"
-                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                        className="w-full px-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                         required
                       />
                     </div>
@@ -480,7 +480,7 @@ function LoginScreenContent() {
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="you@example.com"
-                            className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                            className="w-full pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C]/70 dark:placeholder:text-[#A79BBF]/60 border-2 border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl focus:outline-none focus:bg-white dark:focus:bg-[#1F1A30] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
                             required
                           />
                         </div>

@@ -170,7 +170,7 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
   );
 
   return (
-    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-6 space-y-4">
+    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-3.5 sm:p-6 space-y-4">
       {/* Top Progress & Stats Bar */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -318,10 +318,10 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+          <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-2 max-w-xs mx-auto sm:max-w-none">
             <button
               onClick={restartGame}
-              className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[3px] flex items-center gap-1.5 cursor-pointer"
+              className="w-full sm:w-auto px-5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[3px] flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Play Again</span>
@@ -329,7 +329,7 @@ export default function WordMatchGame({ onExit }: { onExit?: () => void }) {
             {onExit && (
               <button
                 onClick={onExit}
-                className="px-5 py-2.5 bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
+                className="w-full sm:w-auto px-5 min-h-[44px] bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 Done
               </button>

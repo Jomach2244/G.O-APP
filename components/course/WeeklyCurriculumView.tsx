@@ -23,14 +23,14 @@ interface WeeklyCurriculumViewProps {
 
 const PATH_OFFSETS = [
   'ml-0 sm:ml-0',
-  'ml-6 sm:ml-10',
-  'ml-10 sm:ml-16',
-  'ml-6 sm:ml-10',
+  'ml-2.5 sm:ml-10',
+  'ml-5 sm:ml-16',
+  'ml-2.5 sm:ml-10',
   'ml-0 sm:ml-0',
-  '-ml-4 sm:-ml-6',
+  'ml-1 sm:-ml-4',
   'ml-0 sm:ml-0',
-  '-ml-4 sm:-ml-6',
-  'ml-6 sm:ml-10',
+  'ml-1 sm:-ml-4',
+  'ml-3 sm:ml-10',
   'ml-0 sm:ml-0',
 ];
 
@@ -98,8 +98,8 @@ export default function WeeklyCurriculumView({
       </div>
 
       {/* Duolingo-Inspired Winding Learning Path */}
-      <div className="relative py-4 px-2 sm:px-6">
-        <div className="space-y-5 relative">
+      <div className="relative py-4 px-1 sm:px-6">
+        <div className="space-y-6 relative">
           {weeks.map((week, idx) => {
             const data = weekDataMap[week.weekNumber];
             const lessonCount = data?.lessons.length || 0;
@@ -163,9 +163,9 @@ export default function WeeklyCurriculumView({
                 <div className={`relative shrink-0 transition-transform ${offsetClass}`}>
                   {isCurrent && (
                     <motion.div
-                      animate={{ y: [0, -4, 0] }}
+                      animate={{ y: [0, -3, 0] }}
                       transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                      className="absolute -top-6 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-[#1E162B] dark:bg-[#F4F1FA] text-white dark:text-[#1E162B] text-[10px] font-extrabold uppercase tracking-wider rounded-lg shadow-sm whitespace-nowrap z-10"
+                      className="absolute -top-5.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 bg-[#1E162B] dark:bg-[#F4F1FA] text-white dark:text-[#1E162B] text-[10px] font-extrabold uppercase tracking-wider rounded-lg shadow-sm whitespace-nowrap z-10"
                     >
                       Start
                     </motion.div>

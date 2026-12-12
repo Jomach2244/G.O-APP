@@ -24,6 +24,7 @@ import { soundFx } from '@/lib/soundEffects';
 import { AppMascot } from '@/components/app/AppMascot';
 import { parseVideoSource } from '@/lib/videoUtils';
 import LessonVideoPlayer from '@/components/LessonVideoPlayer';
+import LessonMaterialsPanel from '@/components/course/LessonMaterialsPanel';
 
 interface WeeklyLessonsViewProps {
   selectedClass: SchoolClass;
@@ -122,10 +123,10 @@ export default function WeeklyLessonsView({
       : null;
 
   const videoSource = useMemo(
-    () => parseVideoSource(activeLesson?.videoUrl),
-    [activeLesson?.videoUrl]
+    () => parseVideoSource(activeLesson?.videoUrl, activeLesson?.videoMetadata),
+    [activeLesson?.videoUrl, activeLesson?.videoMetadata]
   );
-  const hasRealVideo = videoSource.type === 'youtube' || videoSource.type === 'direct';
+  const hasRealVideo = videoSource.playbackMethod !== 'none';
   const clientLessonAccess = activeLesson ? hasContentAccess(activeLesson.id, activeLesson.isPremium) : false;
   const isLessonLocked = Boolean(
     activeLesson?.isPremium && (!clientLessonAccess || serverCourseAllowed !== true) && !isAdmin
@@ -134,9 +135,6 @@ export default function WeeklyLessonsView({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'objectives' | 'vocabulary' | 'notes' | 'quiz'>('objectives');
-  const [quizSelection, setQuizSelection] = useState<number | null>(null);
-  const [quizAnswered, setQuizAnswered] = useState(false);
   const lastProgressBucketRef = useRef<number>(-1);
 
   const [prevInitialLessonId, setPrevInitialLessonId] = useState(initialLessonId);
@@ -189,8 +187,6 @@ export default function WeeklyLessonsView({
     setActiveLessonId(lesson.id);
     setCurrentTime(0);
     setIsPlaying(false);
-    setQuizSelection(null);
-    setQuizAnswered(false);
     lastProgressBucketRef.current = -1;
     const existingProgress = getCourseLessonProgress(lesson.id);
     markCourseLessonProgress(lesson, existingProgress, isCourseLessonCompleted(lesson.id));
@@ -366,6 +362,7 @@ export default function WeeklyLessonsView({
               ) : (
                 <LessonVideoPlayer
                   videoUrl={activeLesson.videoUrl}
+                  videoMetadata={activeLesson.videoMetadata}
                   title={activeLesson.title}
                   thumbnail={activeLesson.thumbnail || '/images/category_video_lessons.jpg'}
                   isMuted={isMuted}
@@ -425,7 +422,7 @@ export default function WeeklyLessonsView({
                       )}
 
                       {/* Scrubber & Controls */}
-                      <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col gap-2 z-20">
+                      <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col gap-1.5 z-20">
                         <div
                           onClick={(e) => {
                             const rect = e.currentTarget.getBoundingClientRect();
@@ -435,36 +432,38 @@ export default function WeeklyLessonsView({
                             const pct = Math.min(100, Math.round((newTime / durationSec) * 100));
                             markCourseLessonProgress(activeLesson, pct, pct >= 95);
                           }}
-                          className="w-full h-2 bg-white/25 rounded-full cursor-pointer overflow-hidden"
+                          className="w-full py-2 cursor-pointer"
                         >
-                          <div
-                            className="h-full bg-[#8B5CF6] rounded-full transition-all duration-150"
-                            style={{ width: `${Math.min(100, (currentTime / durationSec) * 100)}%` }}
-                          />
+                          <div className="w-full h-2 bg-white/25 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-[#8B5CF6] rounded-full transition-all duration-150"
+                              style={{ width: `${Math.min(100, (currentTime / durationSec) * 100)}%` }}
+                            />
+                          </div>
                         </div>
 
                         <div className="flex items-center justify-between text-white text-xs">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5">
                             <button
                               onClick={handleTogglePlay}
-                              className="p-1.5 hover:bg-white/15 rounded-lg transition-colors cursor-pointer"
+                              className="w-9 h-9 flex items-center justify-center hover:bg-white/15 rounded-xl transition-colors cursor-pointer"
                             >
                               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
                             </button>
                             <button
                               onClick={() => setCurrentTime(0)}
-                              className="p-1.5 hover:bg-white/15 rounded-lg transition-colors cursor-pointer text-white/80"
+                              className="w-9 h-9 flex items-center justify-center hover:bg-white/15 rounded-xl transition-colors cursor-pointer text-white/80"
                               title="Restart"
                             >
                               <RotateCcw className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => setIsMuted(!isMuted)}
-                              className="p-1.5 hover:bg-white/15 rounded-lg transition-colors cursor-pointer text-white/80"
+                              className="w-9 h-9 flex items-center justify-center hover:bg-white/15 rounded-xl transition-colors cursor-pointer text-white/80"
                             >
                               {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                             </button>
-                            <span className="font-mono text-[11px] tabular-nums text-white/90">
+                            <span className="font-mono text-[11px] tabular-nums text-white/90 ml-1">
                               {formatTime(currentTime)} / {formatTime(durationSec)}
                             </span>
                           </div>
@@ -495,14 +494,14 @@ export default function WeeklyLessonsView({
                   </div>
 
                   {isCourseLessonCompleted(activeLesson.id) ? (
-                    <div className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#ECFDF5] dark:bg-[#064E3B]/50 text-[#059669] dark:text-[#6EE7B7] border-2 border-emerald-200 dark:border-emerald-700/60 rounded-2xl text-xs font-bold shrink-0">
+                    <div className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] bg-[#ECFDF5] dark:bg-[#064E3B]/50 text-[#059669] dark:text-[#6EE7B7] border-2 border-emerald-200 dark:border-emerald-700/60 rounded-2xl text-xs font-bold shrink-0">
                       <CheckCircle2 className="w-4 h-4" />
                       <span>Completed</span>
                     </div>
                   ) : (
                     <button
                       onClick={handleManualComplete}
-                      className="px-4 py-2.5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white rounded-2xl text-xs font-bold border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white rounded-2xl text-xs font-bold border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                     >
                       <Check className="w-4 h-4 stroke-[3]" />
                       <span>Complete Lesson (+25 XP)</span>
@@ -511,172 +510,49 @@ export default function WeeklyLessonsView({
                 </div>
 
                 {/* Prev / Next Strip */}
-                <div className="flex items-center justify-between gap-2 p-1.5 bg-[#F6F4FB] dark:bg-[#120F1D] rounded-2xl text-xs">
+                <div className="grid grid-cols-2 items-center gap-1.5 p-1.5 bg-[#F6F4FB] dark:bg-[#120F1D] rounded-2xl text-xs">
                   {prevLesson ? (
                     <button
                       onClick={() => handleSelectLesson(prevLesson)}
-                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0"
+                      className="inline-flex items-center justify-start gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 min-h-[40px] rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0"
                     >
                       <ChevronLeft className="w-4 h-4 shrink-0" />
                       <span className="truncate">Prev: {prevLesson.title}</span>
                     </button>
                   ) : (
-                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px]">First lesson</span>
+                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px] truncate">
+                      First lesson
+                    </span>
                   )}
 
                   {nextLesson ? (
                     <button
                       onClick={() => handleSelectLesson(nextLesson)}
-                      className="inline-flex items-center gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 py-2 rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0"
+                      className="inline-flex items-center justify-end gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD] px-2.5 min-h-[40px] rounded-xl hover:bg-white dark:hover:bg-[#1F1A30] transition-colors cursor-pointer min-w-0 text-right"
                     >
                       <span className="truncate">Next: {nextLesson.title}</span>
                       <ChevronRight className="w-4 h-4 shrink-0" />
                     </button>
                   ) : (
-                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px]">Last lesson</span>
+                    <span className="text-[#6B607C] dark:text-[#A79BBF] px-2.5 py-2 text-[11px] text-right truncate">
+                      Last lesson
+                    </span>
                   )}
                 </div>
 
-                {/* Content Tabs */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 border-b border-[#E4DFEF] dark:border-[#2E2646] overflow-x-auto no-scrollbar whitespace-nowrap">
-                    <button
-                      onClick={() => setActiveTab('objectives')}
-                      className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
-                        activeTab === 'objectives'
-                          ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
-                          : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                      }`}
-                    >
-                      Objectives
-                    </button>
-
-                    {activeLesson.keyVocabulary && activeLesson.keyVocabulary.length > 0 && (
-                      <button
-                        onClick={() => setActiveTab('vocabulary')}
-                        className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
-                          activeTab === 'vocabulary'
-                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
-                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                        }`}
-                      >
-                        Vocabulary
-                      </button>
-                    )}
-
-                    {activeLesson.notes && activeLesson.notes.length > 0 && (
-                      <button
-                        onClick={() => setActiveTab('notes')}
-                        className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
-                          activeTab === 'notes'
-                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
-                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                        }`}
-                      >
-                        Notes
-                      </button>
-                    )}
-
-                    {activeLesson.quizQuestions && activeLesson.quizQuestions.length > 0 && (
-                      <button
-                        onClick={() => setActiveTab('quiz')}
-                        className={`pb-2.5 px-2 text-xs font-bold border-b-2 transition-colors cursor-pointer shrink-0 ${
-                          activeTab === 'quiz'
-                            ? 'border-[#6D28D9] dark:border-[#8B5CF6] text-[#6D28D9] dark:text-[#C4B5FD]'
-                            : 'border-transparent text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                        }`}
-                      >
-                        Quick Check
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="min-h-[80px] text-xs">
-                    {activeTab === 'objectives' && (
-                      <ul className="space-y-2">
-                        {(activeLesson.objectives || [
-                          'Clear sound enunciation and lip positioning',
-                          'Blending sounds into recognizable English words',
-                          'Polite conversational tone and rhythm',
-                        ]).map((obj, i) => (
-                          <li key={i} className="flex items-start gap-2 text-[#1E162B] dark:text-[#F4F1FA]">
-                            <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
-                            <span>{obj}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {activeTab === 'vocabulary' && (
-                      <div className="flex flex-wrap gap-2">
-                        {activeLesson.keyVocabulary?.map((word, i) => (
-                          <button
-                            key={i}
-                            onClick={() => soundFx.speak(word)}
-                            className="px-3 py-1.5 rounded-xl bg-[#FAF5FF] dark:bg-[#2E1F5E] hover:bg-[#EDE9FE] dark:hover:bg-[#3D2978] text-[#6D28D9] dark:text-[#C4B5FD] font-bold border border-[#DDD6FE] dark:border-[#5B21B6] text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                          >
-                            <Volume2 className="w-3.5 h-3.5" />
-                            <span>{word}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTab === 'notes' && (
-                      <div className="space-y-1.5 bg-[#F6F4FB] dark:bg-[#1F1A30] p-3.5 rounded-2xl">
-                        {activeLesson.notes?.map((n, i) => (
-                          <p key={i} className="text-[#1E162B] dark:text-[#F4F1FA] leading-relaxed">
-                            • {n}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    {activeTab === 'quiz' && activeLesson.quizQuestions && (
-                      <div className="space-y-3">
-                        <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
-                          {activeLesson.quizQuestions[0].question}
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {activeLesson.quizQuestions[0].options.map((opt, idx) => {
-                            const isSelected = quizSelection === idx;
-                            const isCorrect = idx === activeLesson.quizQuestions![0].correctIndex;
-                            let style = 'bg-white dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6]';
-
-                            if (quizAnswered) {
-                              if (isCorrect) style = 'bg-[#ECFDF5] dark:bg-[#064E3B]/55 border-[#10B981] text-emerald-900 dark:text-emerald-200 font-bold';
-                              else if (isSelected) style = 'bg-rose-50 dark:bg-[#881337]/50 border-rose-400 text-rose-900 dark:text-rose-200';
-                            } else if (isSelected) {
-                              style = 'border-[#6D28D9] bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD]';
-                            }
-
-                            return (
-                              <button
-                                key={idx}
-                                onClick={() => {
-                                  if (!quizAnswered) {
-                                    setQuizSelection(idx);
-                                    setQuizAnswered(true);
-                                    if (isCorrect) soundFx.playSuccess();
-                                    else soundFx.playClick();
-                                  }
-                                }}
-                                className={`p-3 rounded-2xl border-2 border-b-4 text-left transition-all cursor-pointer active:border-b-2 active:translate-y-[2px] ${style}`}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {quizAnswered && (
-                          <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#1F1A30] text-xs text-[#1E162B] dark:text-[#F4F1FA]">
-                            <strong>Explanation:</strong> {activeLesson.quizQuestions[0].explanation}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                {/* Approved Learning Materials */}
+                <LessonMaterialsPanel
+                  lessonKey={activeLesson.id}
+                  objectives={activeLesson.objectives}
+                  vocabularyItems={activeLesson.vocabularyItems}
+                  keyVocabulary={activeLesson.keyVocabulary}
+                  structuredNotes={activeLesson.structuredNotes}
+                  notes={activeLesson.notes}
+                  assessmentQuestions={activeLesson.assessmentQuestions}
+                  quizQuestions={activeLesson.quizQuestions}
+                  isLockedContent={isLessonLocked}
+                  variant="embedded"
+                />
               </div>
             </div>
           )}

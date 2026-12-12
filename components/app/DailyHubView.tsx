@@ -84,16 +84,18 @@ export default function DailyHubView({
       : `Ready for a quick 5-minute drill, ${studentFirstName}?`;
 
   return (
-    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 text-[#1E162B] dark:text-[#F4F1FA]">
+    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* 1. Mascot Greeting + Daily Goal Ring */}
-      <section className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <AppMascot mood={mascotMood} size="md" />
-          <div className="relative bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-2xs min-w-0">
-            <div className="text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider">
+      <section className="flex items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="shrink-0 scale-90 sm:scale-100 origin-left">
+            <AppMascot mood={mascotMood} size="md" />
+          </div>
+          <div className="relative bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] rounded-2xl rounded-tl-sm px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-2xs min-w-0">
+            <div className="text-[10.5px] sm:text-[11px] font-bold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider">
               Pip · Daily Coach
             </div>
-            <p className="font-display font-bold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA] leading-snug">
+            <p className="font-display font-bold text-[13px] sm:text-base text-[#1E162B] dark:text-[#F4F1FA] leading-snug">
               {mascotPrompt}
             </p>
           </div>
@@ -122,7 +124,7 @@ export default function DailyHubView({
 
       {/* 2. Continue Learning Tactile Unit Strip */}
       {activeLesson && (
-        <section className="bg-[#6D28D9] text-white rounded-3xl p-4 sm:p-5 border-b-4 border-[#4C1D95] flex items-center justify-between gap-3.5">
+        <section className="bg-[#6D28D9] text-white rounded-3xl p-3.5 sm:p-5 border-b-4 border-[#4C1D95] flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-purple-200">
               <span>Up Next</span>
@@ -133,7 +135,7 @@ export default function DailyHubView({
                   : 'Ready'}
               </span>
             </div>
-            <h2 className="font-display font-bold text-base sm:text-lg leading-tight truncate">
+            <h2 className="font-display font-bold text-[15px] sm:text-lg leading-tight truncate">
               {'lessonTitle' in activeLesson ? activeLesson.lessonTitle : activeLesson.title}
             </h2>
             {'progressPercent' in activeLesson && (
@@ -155,7 +157,7 @@ export default function DailyHubView({
                 onOpenLesson(activeLesson);
               }
             }}
-            className="px-4 py-2.5 min-h-[44px] bg-white dark:bg-[#171324] hover:bg-purple-50 dark:hover:bg-[#221C36] text-[#5B21B6] dark:text-[#C4B5FD] font-display font-extrabold text-xs sm:text-sm rounded-2xl border-b-4 border-[#DDD6FE] dark:border-[#3D325B] active:border-b-0 active:translate-y-[3px] transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-white dark:bg-[#171324] hover:bg-purple-50 dark:hover:bg-[#221C36] text-[#5B21B6] dark:text-[#C4B5FD] font-display font-extrabold text-xs sm:text-sm rounded-2xl border-b-4 border-[#DDD6FE] dark:border-[#3D325B] active:border-b-0 active:translate-y-[3px] transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>Resume</span>
@@ -369,7 +371,7 @@ export default function DailyHubView({
           <button
             onClick={handleSpeakWord}
             disabled={isPlayingAudio}
-            className="px-4 py-2.5 min-h-[44px] bg-[#1E162B] dark:bg-[#2E1F5E] hover:bg-[#312447] dark:hover:bg-[#3A2775] text-white text-xs font-bold rounded-2xl border-b-4 border-black/50 dark:border-[#1B1040] active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-70"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] bg-[#1E162B] dark:bg-[#2E1F5E] hover:bg-[#312447] dark:hover:bg-[#3A2775] text-white text-xs font-bold rounded-2xl border-b-4 border-black/50 dark:border-[#1B1040] active:border-b-0 active:translate-y-[3px] transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-70"
           >
             {isPlayingAudio ? (
               <span className="flex items-center gap-1 h-4">
@@ -396,14 +398,14 @@ export default function DailyHubView({
               soundFx.playClick();
               onNavigateTab('lessons');
             }}
-            className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:underline flex items-center gap-1 cursor-pointer min-h-[32px]"
           >
             <span>See all</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar pb-1">
+        <div className="-mx-3.5 px-3.5 sm:mx-0 sm:px-0 flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scroll-pl-3.5 no-scrollbar pb-1">
           {lessons.slice(0, 4).map((lesson) => {
             const canAccess = hasContentAccess(lesson.id, lesson.isPremium);
             return (

@@ -24,6 +24,118 @@ export interface User {
   themePreference?: ThemePreference;
 }
 
+export interface VocabularyItem {
+  word: string;
+  definition: string;
+  example: string;
+}
+
+export interface LessonNoteSection {
+  heading: string;
+  subheading?: string;
+  points: string[];
+}
+
+export type AssessmentQuestionType = 'multiple_choice' | 'true_false' | 'short_answer';
+
+export interface AssessmentQuestion {
+  id: string;
+  type: AssessmentQuestionType;
+  question: string;
+  options?: string[];
+  correctIndex?: number;
+  correctAnswer: string;
+  acceptableAnswers?: string[];
+  explanation: string;
+}
+
+export type AiGenerationStatus = 'idle' | 'analyzing' | 'draft' | 'approved' | 'outdated' | 'failed';
+
+export interface LessonAiDraftPayload {
+  objectives: string[];
+  vocabularyItems: VocabularyItem[];
+  structuredNotes: LessonNoteSection[];
+  assessmentQuestions: AssessmentQuestion[];
+}
+
+export interface LessonAiSectionApprovals {
+  objectives: boolean;
+  vocabulary: boolean;
+  notes: boolean;
+  quiz: boolean;
+}
+
+export type VideoPlaybackMethod =
+  | 'youtube_api'
+  | 'direct_video'
+  | 'embed_iframe'
+  | 'download_only'
+  | 'invalid'
+  | 'none';
+
+export type VideoResourceKind = 'stream' | 'embed' | 'download' | 'webpage' | 'unknown';
+
+export type VideoProviderId =
+  | 'youtube'
+  | 'vimeo'
+  | 'google_drive'
+  | 'dropbox'
+  | 'loom'
+  | 'dailymotion'
+  | 'wistia'
+  | 'streamable'
+  | 'onedrive'
+  | 'bunny'
+  | 'cloudflare_stream'
+  | 'firebase_storage'
+  | 'direct'
+  | 'download'
+  | 'external_embed'
+  | 'unknown'
+  | 'none';
+
+export interface DetectedVideoMetadata {
+  provider: string;
+  providerLabel: string;
+  playbackMethod: VideoPlaybackMethod;
+  resourceKind: VideoResourceKind;
+  normalizedUrl: string;
+  videoId?: string;
+  embedUrl?: string;
+  streamUrl?: string;
+  thumbnailUrl?: string;
+  isEmbeddable: boolean;
+  supportsCustomControls: boolean;
+  statusMessage?: string;
+  validatedAt?: string;
+  accessible?: boolean;
+  contentType?: string;
+}
+
+export interface LessonAiMetadata {
+  status: AiGenerationStatus;
+  videoVersionHash: string;
+  sourceUrl?: string;
+  sourceType?: 'youtube' | 'direct' | 'upload' | 'dropbox' | 'google_drive' | 'embed';
+  targetAudienceLevel: string;
+  analysisContext?: string;
+  detectedTopic?: string;
+  analyzedTopics?: string[];
+  generatedAt?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  errorMessage?: string;
+  sectionApprovals: LessonAiSectionApprovals;
+  draft?: LessonAiDraftPayload;
+}
+
+export interface LegacyQuizQuestion {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
 export interface ContentItem {
   id: string;
   title: string;
@@ -32,6 +144,7 @@ export interface ContentItem {
   category: ContentCategory;
   thumbnail: string;
   mediaUrl?: string;
+  videoMetadata?: DetectedVideoMetadata;
   isPremium: boolean;
   level: LearningLevel;
   durationMinutes?: number;
@@ -39,18 +152,18 @@ export interface ContentItem {
   topic: string;
   objectives?: string[];
   notes?: string[];
+  structuredNotes?: LessonNoteSection[];
+  vocabularyItems?: VocabularyItem[];
+  keyVocabulary?: string[];
   transcript?: string;
   reflectionQuestions?: string[];
   practicalExamples?: {
     good: string;
     avoid: string;
   }[];
-  quizQuestions?: {
-    question: string;
-    options: string[];
-    correctIndex: number;
-    explanation: string;
-  }[];
+  quizQuestions?: LegacyQuizQuestion[];
+  assessmentQuestions?: AssessmentQuestion[];
+  aiMetadata?: LessonAiMetadata;
   createdAt: string;
   updatedAt: string;
   viewCount: number;
@@ -61,19 +174,19 @@ export interface ProtectedContent {
   contentId: string;
   isPremium: boolean;
   mediaUrl?: string;
+  videoMetadata?: DetectedVideoMetadata;
   transcript?: string;
   notes?: string[];
+  structuredNotes?: LessonNoteSection[];
+  vocabularyItems?: VocabularyItem[];
+  keyVocabulary?: string[];
   reflectionQuestions?: string[];
   practicalExamples?: {
     good: string;
     avoid: string;
   }[];
-  quizQuestions?: {
-    question: string;
-    options: string[];
-    correctIndex: number;
-    explanation: string;
-  }[];
+  quizQuestions?: LegacyQuizQuestion[];
+  assessmentQuestions?: AssessmentQuestion[];
   updatedAt: string;
 }
 
@@ -274,6 +387,7 @@ export interface CourseLesson {
   thumbnail: string;
   thumbnailUrl?: string;
   videoUrl?: string;
+  videoMetadata?: DetectedVideoMetadata;
   videoDuration?: string;
   durationMinutes: number;
   durationSeconds?: number;
@@ -283,14 +397,13 @@ export interface CourseLesson {
   objectives?: string[];
   learningObjectives?: string[];
   notes?: string[];
+  structuredNotes?: LessonNoteSection[];
   keyVocabulary?: string[];
+  vocabularyItems?: VocabularyItem[];
   practicePrompt?: string;
-  quizQuestions?: {
-    question: string;
-    options: string[];
-    correctIndex: number;
-    explanation: string;
-  }[];
+  quizQuestions?: LegacyQuizQuestion[];
+  assessmentQuestions?: AssessmentQuestion[];
+  aiMetadata?: LessonAiMetadata;
   createdAt: string;
   updatedAt?: string;
 }

@@ -20,6 +20,7 @@ body {
   color-scheme: light;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
+  overflow-x: clip;
 }
 
 html.dark,

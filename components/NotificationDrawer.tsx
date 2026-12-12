@@ -33,7 +33,7 @@ export default function NotificationDrawer({
           className="absolute inset-0 bg-black/45 backdrop-blur-xs transition-opacity"
         />
 
-        <div className="fixed inset-y-0 right-0 max-w-full flex pl-8">
+        <div className="fixed inset-y-0 right-0 max-w-full flex pl-4 sm:pl-8">
           <motion.div
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
@@ -60,7 +60,7 @@ export default function NotificationDrawer({
             </div>
 
             {/* List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4">
               {myRequests.length > 0 && (
                 <div>
                   <div className="text-[11px] font-extrabold text-[#6B607C] dark:text-[#A79BBF] uppercase tracking-wider mb-2 px-1">
@@ -108,7 +108,7 @@ export default function NotificationDrawer({
                         onClose();
                         if (onOpenLesson) onOpenLesson(les.id);
                       }}
-                      className="w-full p-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] text-xs cursor-pointer transition-colors flex items-start gap-2.5 text-left"
+                      className="w-full p-3.5 min-h-[56px] hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] text-xs cursor-pointer transition-colors flex items-start gap-2.5 text-left"
                     >
                       <BookOpen className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD] shrink-0 mt-0.5" />
                       <div className="min-w-0">

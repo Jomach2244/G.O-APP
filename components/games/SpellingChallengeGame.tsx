@@ -175,7 +175,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
   );
 
   return (
-    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-4 sm:p-6 space-y-5">
+    <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] p-3.5 sm:p-6 space-y-5">
       {/* Header & Progress */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -293,10 +293,10 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
           </div>
 
           {/* Clue Toggle & Continue CTA */}
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#F0EDF8] dark:border-[#26203B]">
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#F0EDF8] dark:border-[#26203B] min-h-[48px]">
             <button
               onClick={() => setShowHint(!showHint)}
-              className="text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-[40px] px-2 text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] inline-flex items-center gap-1 cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
               <span>{showHint ? 'Hide Hint' : 'Hint'}</span>
@@ -305,7 +305,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
             {feedback === 'correct' && (
               <button
                 onClick={handleNextWord}
-                className="px-5 py-2.5 bg-[#10B981] hover:bg-[#059669] text-white text-xs sm:text-sm font-display font-bold rounded-2xl border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white text-xs sm:text-sm font-display font-bold rounded-2xl border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] transition-all flex items-center gap-1.5 cursor-pointer"
               >
                 <span>{wordIndex + 1 === SPELLING_WORDS.length ? 'Finish' : 'Continue (+20)'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -329,10 +329,10 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
             </p>
           </div>
 
-          <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+          <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-2 max-w-xs mx-auto sm:max-w-none">
             <button
               onClick={restart}
-              className="px-5 py-2.5 bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-2xl border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] flex items-center gap-1.5 cursor-pointer"
+              className="w-full sm:w-auto px-5 min-h-[44px] bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-2xl border-b-4 border-[#047857] active:border-b-0 active:translate-y-[3px] flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Spell Again</span>
@@ -340,7 +340,7 @@ export default function SpellingChallengeGame({ onExit }: { onExit?: () => void 
             {onExit && (
               <button
                 onClick={onExit}
-                className="px-5 py-2.5 bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
+                className="w-full sm:w-auto px-5 min-h-[44px] bg-white dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] border-b-4 text-[#1E162B] dark:text-[#F4F1FA] text-xs font-bold rounded-2xl active:border-b-2 active:translate-y-[2px] cursor-pointer"
               >
                 Done
               </button>

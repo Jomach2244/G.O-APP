@@ -20,8 +20,12 @@ import {
   AlertCircle,
   ExternalLink,
   Loader2,
+  Download,
+  CheckCircle2,
+  Globe,
 } from 'lucide-react';
-import { parseVideoSource } from '@/lib/videoUtils';
+import type { DetectedVideoMetadata } from '@/lib/types';
+import { isConfiguredNextImageUrl, parseVideoSource } from '@/lib/videoUtils';
 import {
   loadYouTubeIframeAPI,
   formatQualityLabel,
@@ -31,6 +35,7 @@ import {
 
 interface LessonVideoPlayerProps {
   videoUrl?: string | null;
+  videoMetadata?: DetectedVideoMetadata | null;
   title: string;
   thumbnail?: string;
   playbackSpeed?: number;
@@ -58,6 +63,7 @@ function formatTimestamp(totalSeconds: number): string {
 
 export default function LessonVideoPlayer({
   videoUrl,
+  videoMetadata,
   title,
   thumbnail = '/images/category_video_lessons.jpg',
   playbackSpeed: externalPlaybackSpeed = 1,
@@ -66,12 +72,16 @@ export default function LessonVideoPlayer({
   onEnded,
   fallbackOverlay,
 }: LessonVideoPlayerProps) {
-  const source = useMemo(() => parseVideoSource(videoUrl), [videoUrl]);
+  const source = useMemo(
+    () => parseVideoSource(videoUrl, videoMetadata),
+    [videoUrl, videoMetadata]
+  );
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const ytMountRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const embedIframeRef = useRef<HTMLIFrameElement | null>(null);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playRevealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,9 +96,11 @@ export default function LessonVideoPlayer({
 
   // Core playback state
   const [status, setStatus] = useState<PlayerStatus>(() =>
-    source.type === 'youtube' ? 'loading' : 'idle'
+    source.playbackMethod === 'youtube_api' ? 'loading' : 'idle'
   );
   const [errorReason, setErrorReason] = useState<string | null>(null);
+  const [embedStarted, setEmbedStarted] = useState(false);
+  const [embedMarkedWatched, setEmbedMarkedWatched] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [bufferedFraction, setBufferedFraction] = useState(0);
@@ -137,8 +149,10 @@ export default function LessonVideoPlayer({
   const [prevVideoKey, setPrevVideoKey] = useState(videoUrl);
   if (videoUrl !== prevVideoKey) {
     setPrevVideoKey(videoUrl);
-    setStatus(source.type === 'youtube' ? 'loading' : 'idle');
+    setStatus(source.playbackMethod === 'youtube_api' ? 'loading' : 'idle');
     setErrorReason(null);
+    setEmbedStarted(false);
+    setEmbedMarkedWatched(false);
     setCurrentTime(0);
     setDuration(0);
     setBufferedFraction(0);
@@ -463,6 +477,62 @@ export default function LessonVideoPlayer({
     }
   }, [playbackRate, source.type]);
 
+  // Vimeo postMessage progress & end-of-video listener
+  useEffect(() => {
+    if (source.playbackMethod !== 'embed_iframe' || source.provider !== 'vimeo' || !embedStarted) {
+      return;
+    }
+
+    const handleMessage = (event: MessageEvent) => {
+      if (!event.origin.includes('vimeo.com')) return;
+      let payload: Record<string, unknown> | null = null;
+      if (typeof event.data === 'string') {
+        try {
+          payload = JSON.parse(event.data) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+      } else if (event.data && typeof event.data === 'object') {
+        payload = event.data as Record<string, unknown>;
+      }
+      if (!payload) return;
+
+      const eventName = payload.event;
+      const eventData = (payload.data || {}) as {
+        seconds?: number;
+        percent?: number;
+        duration?: number;
+        message?: string;
+      };
+
+      if (eventName === 'ready' && embedIframeRef.current?.contentWindow) {
+        const subscribe = (val: string) =>
+          embedIframeRef.current?.contentWindow?.postMessage(
+            JSON.stringify({ method: 'addEventListener', value: val }),
+            '*'
+          );
+        subscribe('play');
+        subscribe('timeupdate');
+        subscribe('finish');
+        subscribe('error');
+      } else if (eventName === 'timeupdate' && typeof eventData.percent === 'number') {
+        const pct = Math.min(100, Math.round(eventData.percent * 100));
+        onProgressRef.current?.(pct, eventData.seconds || 0, eventData.duration || 0);
+      } else if (eventName === 'finish') {
+        setEmbedMarkedWatched(true);
+        onEndedRef.current?.();
+      } else if (eventName === 'error') {
+        setErrorReason(
+          eventData.message || 'This Vimeo video is private or restricted from embedding.'
+        );
+        setStatus('error');
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [source.playbackMethod, source.provider, embedStarted]);
+
   // Listen to native fullscreen changes
   useEffect(() => {
     const handleFsChange = () => {
@@ -718,9 +788,230 @@ export default function LessonVideoPlayer({
     }
   };
 
-  // If no valid video URL is attached, render the caller's interactive fallback overlay
-  if (source.type === 'none') {
+  // If no video URL is attached, render the caller's interactive fallback overlay
+  if (source.playbackMethod === 'none') {
     return <>{fallbackOverlay}</>;
+  }
+
+  const candidatePoster = thumbFailed ? thumbnail : source.thumbnailUrl || thumbnail;
+  const resolvedPosterSrc = isConfiguredNextImageUrl(candidatePoster)
+    ? candidatePoster
+    : isConfiguredNextImageUrl(thumbnail)
+    ? thumbnail
+    : '/images/category_video_lessons.jpg';
+
+  // Invalid / Private / Webpage / Unsupported URL Card
+  if (source.playbackMethod === 'invalid') {
+    const safeExternalHref = /^https?:\/\//i.test(source.originalUrl) ? source.originalUrl : '';
+    return (
+      <div className="relative aspect-video w-full bg-[#1E162B] flex flex-col items-center justify-center p-5 text-center text-white">
+        <div className="max-w-md space-y-3">
+          <div className="w-11 h-11 rounded-2xl bg-rose-500/20 border border-rose-400/35 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5 text-rose-300" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-300">
+              {source.providerLabel || 'Unsupported Video Source'}
+            </div>
+            <div className="font-display font-bold text-sm sm:text-base">{title}</div>
+          </div>
+          <p className="text-xs text-white/80 leading-relaxed">
+            {source.errorMessage ||
+              'This video link is invalid, private, or cannot be played inside the lesson player.'}
+          </p>
+          {safeExternalHref && (
+            <a
+              href={safeExternalHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded-xl transition-colors"
+            >
+              <span>Open Link Externally</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Download-only Resource Card (non-streamable formats / archives / documents / OneDrive share)
+  if (source.playbackMethod === 'download_only') {
+    return (
+      <div className="relative aspect-video w-full bg-[#1E162B] flex flex-col items-center justify-center p-5 text-center text-white overflow-hidden">
+        <Image
+          src={resolvedPosterSrc}
+          alt={title}
+          fill
+          referrerPolicy="no-referrer"
+          onError={() => setThumbFailed(true)}
+          className="object-cover opacity-20"
+        />
+        <div className="relative z-10 max-w-md space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#6D28D9]/35 border border-purple-300/35 flex items-center justify-center mx-auto">
+            <Download className="w-5 h-5 text-purple-200" />
+          </div>
+          <div className="space-y-1">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-purple-300">
+              {source.providerLabel} · Downloadable Resource
+            </div>
+            <div className="font-display font-bold text-sm sm:text-base">{title}</div>
+          </div>
+          <p className="text-xs text-white/80 leading-relaxed">
+            {source.warningMessage ||
+              source.errorMessage ||
+              'This video resource is formatted for download rather than inline browser streaming.'}
+          </p>
+          <a
+            href={source.normalizedUrl || source.originalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-xl border-b-4 border-[#4C1D95] transition-all"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download / Open Video</span>
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  // Multi-Provider Embedded IFrame Player (Vimeo, Google Drive, Loom, Dailymotion, Wistia, Streamable, Custom Embeds)
+  if (source.playbackMethod === 'embed_iframe' && source.embedUrl) {
+    let activeEmbedSrc = source.embedUrl;
+    if (embedStarted) {
+      try {
+        const u = new URL(source.embedUrl);
+        if (['vimeo', 'loom', 'dailymotion', 'streamable', 'wistia'].includes(source.provider)) {
+          u.searchParams.set('autoplay', '1');
+        }
+        activeEmbedSrc = u.toString();
+      } catch {
+        activeEmbedSrc = source.embedUrl;
+      }
+    }
+
+    if (status === 'error') {
+      return (
+        <div className="relative aspect-video w-full bg-[#1E162B] flex flex-col items-center justify-center p-5 text-center text-white">
+          <div className="max-w-sm space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-5 h-5 text-amber-300" />
+            </div>
+            <div className="font-display font-bold text-sm">{title}</div>
+            <p className="text-xs text-white/80 leading-relaxed">
+              {errorReason ||
+                `${source.providerLabel} prevented embedded playback (it may be private or embed-restricted).`}
+            </p>
+            <a
+              href={source.normalizedUrl || source.originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-xl border-b-4 border-[#4C1D95] transition-all"
+            >
+              <span>Open in {source.providerLabel}</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex flex-col bg-[#120D1B]">
+        <div className="relative aspect-video w-full overflow-hidden bg-black">
+          {!embedStarted ? (
+            <div
+              onClick={() => setEmbedStarted(true)}
+              className="absolute inset-0 z-20 flex flex-col items-center justify-center cursor-pointer bg-[#120D1B]"
+            >
+              <Image
+                src={resolvedPosterSrc}
+                alt={title}
+                fill
+                referrerPolicy="no-referrer"
+                onError={() => setThumbFailed(true)}
+                className="object-cover opacity-50"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#120D1B] via-[#120D1B]/55 to-[#120D1B]/70" />
+
+              <div className="relative z-10 flex flex-col items-center gap-3 px-4 text-center">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 text-[10px] font-extrabold uppercase tracking-wider text-purple-200 backdrop-blur-xs">
+                  <Globe className="w-3 h-3" />
+                  <span>{source.providerLabel}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEmbedStarted(true);
+                  }}
+                  className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-[#6D28D9] hover:bg-[#5B21B6] text-white flex items-center justify-center border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[3px] shadow-2xl transition-all cursor-pointer"
+                  aria-label={`Play ${source.providerLabel} video`}
+                >
+                  <Play className="w-7 h-7 fill-white ml-0.5" />
+                </button>
+                <div className="font-display font-bold text-xs sm:text-sm text-white line-clamp-1 max-w-md">
+                  {title}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <iframe
+              ref={embedIframeRef}
+              key={activeEmbedSrc}
+              src={activeEmbedSrc}
+              title={title}
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media; accelerometer; gyroscope"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="w-full h-full border-0"
+              onError={() => {
+                setErrorReason(`Could not load embedded player from ${source.providerLabel}.`);
+                setStatus('error');
+              }}
+            />
+          )}
+        </div>
+
+        {/* Clean helper footer for iframe embeds */}
+        <div className="px-3.5 py-2 bg-[#1A1328] border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/80">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-md bg-white/10 text-purple-200 font-bold text-[10px]">
+              {source.providerLabel}
+            </span>
+            <a
+              href={source.normalizedUrl || source.originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-white/75 hover:text-white underline-offset-2 hover:underline truncate"
+            >
+              <span>Open externally</span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+          </div>
+
+          {onEnded && source.provider !== 'vimeo' && (
+            <button
+              type="button"
+              onClick={() => {
+                setEmbedMarkedWatched(true);
+                onProgressRef.current?.(100, 1, 1);
+                onEndedRef.current?.();
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                embedMarkedWatched
+                  ? 'bg-emerald-500/25 text-emerald-300'
+                  : 'bg-[#6D28D9] hover:bg-[#5B21B6] text-white'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{embedMarkedWatched ? 'Watched' : 'Mark Lesson Watched'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   const effectiveControlsVisible =
@@ -735,15 +1026,13 @@ export default function LessonVideoPlayer({
     status === 'paused' ||
     status === 'ended' ||
     isYouTubeConcealed;
-  const resolvedPosterSrc = thumbFailed
-    ? thumbnail
-    : source.thumbnailUrl || thumbnail;
   const qualityOptions =
     availableQualities.length > 0
       ? availableQualities
       : ['auto', 'hd1080', 'hd720', 'large', 'medium', 'small'];
 
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
+  const directPlaybackUrl = source.streamUrl || source.normalizedUrl || source.originalUrl;
 
   return (
     <div
@@ -764,7 +1053,7 @@ export default function LessonVideoPlayer({
           : 'aspect-video w-full'
       }`}
     >
-      {/* 1. Video Engine Layer (Chromeless YouTube IFrame OR Direct HTML5 Video) */}
+      {/* 1. Video Engine Layer (Chromeless YouTube IFrame OR Direct HTML5 Video / Dropbox Stream) */}
       <div className="relative w-full h-full aspect-video max-h-full">
         {source.type === 'youtube' && (
           <div
@@ -776,12 +1065,12 @@ export default function LessonVideoPlayer({
           />
         )}
 
-        {source.type === 'direct' && source.originalUrl && (
+        {source.type === 'direct' && directPlaybackUrl && (
           <video
             ref={htmlVideoRef}
-            key={source.originalUrl}
-            src={source.originalUrl}
-            poster={thumbnail}
+            key={directPlaybackUrl}
+            src={directPlaybackUrl}
+            poster={resolvedPosterSrc}
             playsInline
             preload="metadata"
             muted={muted}
@@ -823,7 +1112,11 @@ export default function LessonVideoPlayer({
               if (onEndedRef.current) onEndedRef.current();
             }}
             onError={() => {
-              setErrorReason('This video stream could not be loaded directly in the player.');
+              setErrorReason(
+                source.provider === 'dropbox'
+                  ? 'This Dropbox video stream could not be loaded. Confirm the shared file exists, is public, and uses MP4/WebM format.'
+                  : 'This video stream could not be loaded directly in the player.'
+              );
               setStatus('error');
             }}
             className="w-full h-full object-contain bg-black pointer-events-none"
@@ -1027,7 +1320,7 @@ export default function LessonVideoPlayer({
             {settingsPanel !== 'none' && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-14 right-2.5 sm:right-3 z-40 w-56 sm:w-64 max-h-[calc(100%-4.25rem)] overflow-y-auto bg-[#1E162B]/96 backdrop-blur-md border border-white/15 rounded-2xl shadow-2xl text-white text-xs"
+                className="absolute bottom-12.5 sm:bottom-14 right-2 sm:right-3 z-40 w-52 sm:w-64 max-h-[calc(100%-3.5rem)] overflow-y-auto bg-[#1E162B]/96 backdrop-blur-md border border-white/15 rounded-2xl shadow-2xl text-white text-xs"
               >
                 {settingsPanel === 'main' && (
                   <div className="p-1.5 divide-y divide-white/10">
@@ -1227,7 +1520,7 @@ export default function LessonVideoPlayer({
                 onPointerMove={handleScrubPointerMove}
                 onPointerUp={handleScrubPointerUp}
                 onPointerLeave={() => setScrubHoverTime(null)}
-                className="relative w-full h-6 flex items-center cursor-pointer group/scrub touch-none"
+                className="relative w-full h-7 flex items-center cursor-pointer group/scrub touch-none"
                 role="slider"
                 aria-label="Seek video timeline"
                 aria-valuemin={0}
@@ -1261,13 +1554,13 @@ export default function LessonVideoPlayer({
               </div>
 
               {/* Action Controls Row */}
-              <div className="flex items-center justify-between gap-2 text-white">
+              <div className="flex items-center justify-between gap-1 sm:gap-2 text-white">
                 {/* Left Cluster: Play/Pause, Skip, Volume, Timestamp */}
                 <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
                   <button
                     type="button"
                     onClick={togglePlayPause}
-                    className="w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="w-9.5 sm:w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     aria-label={status === 'playing' ? 'Pause' : 'Play'}
                   >
                     {status === 'playing' ? (
@@ -1302,7 +1595,7 @@ export default function LessonVideoPlayer({
                     <button
                       type="button"
                       onClick={toggleMute}
-                      className="w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="w-9.5 sm:w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       aria-label={muted ? 'Unmute' : 'Mute'}
                     >
                       <VolumeIcon className="w-4.5 h-4.5" />
@@ -1325,7 +1618,7 @@ export default function LessonVideoPlayer({
                   </div>
 
                   {/* Time Readout */}
-                  <span className="font-mono text-[11px] sm:text-xs tabular-nums text-white/90 pl-1 whitespace-nowrap">
+                  <span className="font-mono text-[11px] sm:text-xs tabular-nums text-white/90 pl-0.5 sm:pl-1 whitespace-nowrap">
                     {formatTimestamp(currentTime)} / {formatTimestamp(duration)}
                   </span>
                 </div>
@@ -1338,7 +1631,7 @@ export default function LessonVideoPlayer({
                       pokeControls();
                       applyCaptionsState(!captionsEnabled);
                     }}
-                    className={`relative w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`relative w-9.5 sm:w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer ${
                       captionsEnabled ? 'text-white' : 'text-white/60'
                     }`}
                     title={captionsEnabled ? 'Turn off captions (C)' : 'Turn on captions (C)'}
@@ -1356,7 +1649,7 @@ export default function LessonVideoPlayer({
                       pokeControls();
                       setSettingsPanel((prev) => (prev === 'none' ? 'main' : 'none'));
                     }}
-                    className={`w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-9.5 sm:w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer ${
                       settingsPanel !== 'none' ? 'bg-white/15 text-[#A78BFA]' : 'text-white'
                     }`}
                     title="Speed, Quality & Captions"
@@ -1372,7 +1665,7 @@ export default function LessonVideoPlayer({
                   <button
                     type="button"
                     onClick={() => void toggleFullscreen()}
-                    className="w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-9.5 sm:w-10 h-10 rounded-xl hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer"
                     title={isFullscreen || isTheaterFallback ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
                     aria-label="Toggle Fullscreen"
                   >

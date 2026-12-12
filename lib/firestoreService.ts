@@ -32,6 +32,7 @@ import {
   ContentCategory,
   ThemePreference,
 } from './types';
+import { parseVideoSource, toStoredVideoMetadata } from './videoUtils';
 import {
   INITIAL_COURSE_LESSONS,
   getDeletedCourseLessonIds,
@@ -110,28 +111,64 @@ export function extractFriendlyFirestoreError(err: unknown, fallback = 'Database
   return raw || fallback;
 }
 
-function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) {
-      clean[k] = v;
-    }
+function deepStripUndefinedValue(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => deepStripUndefinedValue(item))
+      .filter((item) => item !== undefined);
   }
-  return clean;
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const cleaned = deepStripUndefinedValue(v);
+      if (cleaned !== undefined) {
+        out[k] = cleaned;
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  return deepStripUndefinedValue(obj) as Record<string, unknown>;
+}
+
+export function sanitizeCourseLessonForViewer(lesson: CourseLesson, isAdmin: boolean): CourseLesson {
+  if (isAdmin) {
+    return lesson;
+  }
+  return {
+    ...lesson,
+    aiMetadata: undefined,
+  };
 }
 
 export function sanitizeCatalogItemForViewer(item: ContentItem, isAdmin: boolean): ContentItem {
-  if (!item.isPremium || isAdmin) {
+  if (isAdmin) {
     return item;
+  }
+  if (!item.isPremium) {
+    return {
+      ...item,
+      aiMetadata: undefined,
+    };
   }
   return {
     ...item,
     mediaUrl: undefined,
+    videoMetadata: undefined,
     transcript: undefined,
     notes: undefined,
+    structuredNotes: undefined,
+    keyVocabulary: undefined,
+    vocabularyItems: undefined,
     reflectionQuestions: undefined,
     practicalExamples: undefined,
     quizQuestions: undefined,
+    assessmentQuestions: undefined,
+    aiMetadata: undefined,
   };
 }
 
@@ -149,6 +186,7 @@ function buildPublicContentDoc(item: ContentItem): Record<string, unknown> {
     published: Boolean(item.published),
     topic: item.topic,
     objectives: item.objectives,
+    aiMetadata: item.aiMetadata,
     viewCount: item.viewCount ?? 0,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
@@ -156,11 +194,18 @@ function buildPublicContentDoc(item: ContentItem): Record<string, unknown> {
 
   if (!item.isPremium) {
     if (item.mediaUrl !== undefined) base.mediaUrl = item.mediaUrl;
+    if (item.videoMetadata !== undefined) base.videoMetadata = deepStripUndefinedValue(item.videoMetadata);
     if (item.notes !== undefined) base.notes = item.notes;
+    if (item.structuredNotes !== undefined) base.structuredNotes = deepStripUndefinedValue(item.structuredNotes);
+    if (item.keyVocabulary !== undefined) base.keyVocabulary = item.keyVocabulary;
+    if (item.vocabularyItems !== undefined) base.vocabularyItems = deepStripUndefinedValue(item.vocabularyItems);
     if (item.transcript !== undefined) base.transcript = item.transcript;
     if (item.reflectionQuestions !== undefined) base.reflectionQuestions = item.reflectionQuestions;
     if (item.practicalExamples !== undefined) base.practicalExamples = item.practicalExamples;
-    if (item.quizQuestions !== undefined) base.quizQuestions = item.quizQuestions;
+    if (item.quizQuestions !== undefined) base.quizQuestions = deepStripUndefinedValue(item.quizQuestions);
+    if (item.assessmentQuestions !== undefined) {
+      base.assessmentQuestions = deepStripUndefinedValue(item.assessmentQuestions);
+    }
   }
 
   return base;
@@ -177,11 +222,16 @@ function buildProtectedContentDoc(
     contentId,
     isPremium,
     mediaUrl: payload.mediaUrl,
+    videoMetadata: payload.videoMetadata,
     transcript: payload.transcript,
     notes: payload.notes,
+    structuredNotes: payload.structuredNotes,
+    keyVocabulary: payload.keyVocabulary,
+    vocabularyItems: payload.vocabularyItems,
     reflectionQuestions: payload.reflectionQuestions,
     practicalExamples: payload.practicalExamples,
     quizQuestions: payload.quizQuestions,
+    assessmentQuestions: payload.assessmentQuestions,
     updatedAt,
   });
 }
@@ -573,53 +623,63 @@ export class FirestoreService {
     if (!lesson.title?.trim()) {
       throw new Error('Lesson title is required.');
     }
-    const cleanUrl = sanitizeSafeUrl(lesson.videoUrl);
-    const cleanThumb = sanitizeSafeUrl(lesson.thumbnail) || '/images/category_video_lessons.jpg';
-    const lessonId = lesson.id && isValidFirestoreId(lesson.id)
-      ? lesson.id
-      : `les-${Date.now().toString().slice(-6)}`;
+      const cleanUrl = sanitizeSafeUrl(lesson.videoUrl);
+      const parsedLessonVideo = parseVideoSource(cleanUrl, lesson.videoMetadata);
+      const resolvedVideoMetadata = cleanUrl
+        ? lesson.videoMetadata ?? toStoredVideoMetadata(parsedLessonVideo)
+        : undefined;
+      const cleanThumb = sanitizeSafeUrl(lesson.thumbnail) || '/images/category_video_lessons.jpg';
+      const lessonId = lesson.id && isValidFirestoreId(lesson.id)
+        ? lesson.id
+        : `les-${Date.now().toString().slice(-6)}`;
 
-    const now = new Date().toISOString();
-    const path = `courseLessons/${lessonId}`;
+      const now = new Date().toISOString();
+      const path = `courseLessons/${lessonId}`;
 
-    try {
-      const saved = await runTransaction(db, async (tx) => {
-        const ref = doc(db, 'courseLessons', lessonId);
-        const existingSnap = await tx.get(ref);
-        const existing = existingSnap.exists() ? (existingSnap.data() as CourseLesson) : null;
+      try {
+        const saved = await runTransaction(db, async (tx) => {
+          const ref = doc(db, 'courseLessons', lessonId);
+          const existingSnap = await tx.get(ref);
+          const existing = existingSnap.exists() ? (existingSnap.data() as CourseLesson) : null;
 
-        if (existing && expectedUpdatedAt && existing.updatedAt && existing.updatedAt !== expectedUpdatedAt) {
-          throw new Error('Conflict: This curriculum lesson was edited by someone else. Please refresh.');
-        }
+          if (existing && expectedUpdatedAt && existing.updatedAt && existing.updatedAt !== expectedUpdatedAt) {
+            throw new Error('Conflict: This curriculum lesson was edited by someone else. Please refresh.');
+          }
 
-        const nextLesson: CourseLesson = {
-          ...lesson,
-          id: lessonId,
-          title: lesson.title.trim(),
-          slug:
-            lesson.slug ||
-            lesson.title
-              .trim()
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, '-')
-              .replace(/(^-|-$)/g, ''),
-          videoUrl: cleanUrl,
-          thumbnail: cleanThumb,
-          createdAt: existing?.createdAt || lesson.createdAt || now,
-          updatedAt: now,
-        };
+          const nextLesson: CourseLesson = {
+            ...lesson,
+            id: lessonId,
+            title: lesson.title.trim(),
+            slug:
+              lesson.slug ||
+              lesson.title
+                .trim()
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/(^-|-$)/g, ''),
+            videoUrl: cleanUrl,
+            videoMetadata: resolvedVideoMetadata,
+            thumbnail: cleanThumb,
+            createdAt: existing?.createdAt || lesson.createdAt || now,
+            updatedAt: now,
+          };
 
-        tx.set(ref, stripUndefined(nextLesson as unknown as Record<string, unknown>));
+          tx.set(ref, stripUndefined(nextLesson as unknown as Record<string, unknown>));
 
-        const protRef = doc(db, 'protectedContent', lessonId);
-        tx.set(
-          protRef,
-          buildProtectedContentDoc(lessonId, Boolean(nextLesson.isPremium), now, {
-            mediaUrl: cleanUrl,
-            notes: nextLesson.notes,
-            quizQuestions: nextLesson.quizQuestions,
-          })
-        );
+          const protRef = doc(db, 'protectedContent', lessonId);
+          tx.set(
+            protRef,
+            buildProtectedContentDoc(lessonId, Boolean(nextLesson.isPremium), now, {
+              mediaUrl: cleanUrl,
+              videoMetadata: resolvedVideoMetadata,
+              notes: nextLesson.notes,
+              structuredNotes: nextLesson.structuredNotes,
+              keyVocabulary: nextLesson.keyVocabulary,
+              vocabularyItems: nextLesson.vocabularyItems,
+              quizQuestions: nextLesson.quizQuestions,
+              assessmentQuestions: nextLesson.assessmentQuestions,
+            })
+          );
 
         const log = createLogRecord(
           actor,
@@ -699,6 +759,10 @@ export class FirestoreService {
       throw new Error('Content title is required.');
     }
     const cleanMediaUrl = sanitizeSafeUrl(item.mediaUrl);
+    const parsedContentVideo = parseVideoSource(cleanMediaUrl, item.videoMetadata);
+    const resolvedVideoMetadata = cleanMediaUrl
+      ? item.videoMetadata ?? toStoredVideoMetadata(parsedContentVideo)
+      : undefined;
     const cleanThumb = sanitizeSafeUrl(item.thumbnail) || '/images/category_video_lessons.jpg';
     const contentId = item.id && isValidFirestoreId(item.id)
       ? item.id
@@ -730,6 +794,7 @@ export class FirestoreService {
               .replace(/[^a-z0-9]+/g, '-')
               .replace(/(^-|-$)/g, ''),
           mediaUrl: cleanMediaUrl,
+          videoMetadata: resolvedVideoMetadata,
           thumbnail: cleanThumb,
           createdAt: existing?.createdAt || item.createdAt || now,
           updatedAt: now,
@@ -741,11 +806,16 @@ export class FirestoreService {
           protRef,
           buildProtectedContentDoc(contentId, Boolean(completeItem.isPremium), now, {
             mediaUrl: completeItem.mediaUrl,
+            videoMetadata: completeItem.videoMetadata,
             transcript: completeItem.transcript,
             notes: completeItem.notes,
+            structuredNotes: completeItem.structuredNotes,
+            keyVocabulary: completeItem.keyVocabulary,
+            vocabularyItems: completeItem.vocabularyItems,
             reflectionQuestions: completeItem.reflectionQuestions,
             practicalExamples: completeItem.practicalExamples,
             quizQuestions: completeItem.quizQuestions,
+            assessmentQuestions: completeItem.assessmentQuestions,
           })
         );
 
@@ -831,13 +901,19 @@ export class FirestoreService {
           ...fallbackItem,
           ...existing,
           mediaUrl: protData?.mediaUrl ?? existing.mediaUrl ?? fallbackItem?.mediaUrl,
+          videoMetadata: protData?.videoMetadata ?? existing.videoMetadata ?? fallbackItem?.videoMetadata,
           transcript: protData?.transcript ?? existing.transcript ?? fallbackItem?.transcript,
           notes: protData?.notes ?? existing.notes ?? fallbackItem?.notes,
+          structuredNotes: protData?.structuredNotes ?? existing.structuredNotes ?? fallbackItem?.structuredNotes,
+          keyVocabulary: protData?.keyVocabulary ?? existing.keyVocabulary ?? fallbackItem?.keyVocabulary,
+          vocabularyItems: protData?.vocabularyItems ?? existing.vocabularyItems ?? fallbackItem?.vocabularyItems,
           reflectionQuestions:
             protData?.reflectionQuestions ?? existing.reflectionQuestions ?? fallbackItem?.reflectionQuestions,
           practicalExamples:
             protData?.practicalExamples ?? existing.practicalExamples ?? fallbackItem?.practicalExamples,
           quizQuestions: protData?.quizQuestions ?? existing.quizQuestions ?? fallbackItem?.quizQuestions,
+          assessmentQuestions:
+            protData?.assessmentQuestions ?? existing.assessmentQuestions ?? fallbackItem?.assessmentQuestions,
           isPremium,
           updatedAt: now,
         };
@@ -847,11 +923,16 @@ export class FirestoreService {
           protRef,
           buildProtectedContentDoc(contentId, isPremium, now, {
             mediaUrl: merged.mediaUrl,
+            videoMetadata: merged.videoMetadata,
             transcript: merged.transcript,
             notes: merged.notes,
+            structuredNotes: merged.structuredNotes,
+            keyVocabulary: merged.keyVocabulary,
+            vocabularyItems: merged.vocabularyItems,
             reflectionQuestions: merged.reflectionQuestions,
             practicalExamples: merged.practicalExamples,
             quizQuestions: merged.quizQuestions,
+            assessmentQuestions: merged.assessmentQuestions,
           })
         );
 
@@ -1782,7 +1863,9 @@ export class FirestoreService {
         }
         snap.forEach((d) => {
           const lesson = d.data() as CourseLesson;
-          if (lesson?.id && !deleted.has(lesson.id)) merged.set(lesson.id, lesson);
+          if (lesson?.id && !deleted.has(lesson.id)) {
+            merged.set(lesson.id, sanitizeCourseLessonForViewer(lesson, isAdmin));
+          }
         });
         onCourseLessons(Array.from(merged.values()));
       },

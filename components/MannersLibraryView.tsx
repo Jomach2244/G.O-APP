@@ -12,16 +12,12 @@ interface MannersLibraryViewProps {
   manners: ContentItem[];
   onOpenManners: (item: ContentItem) => void;
   onRequestAccess: (item: ContentItem) => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
 }
 
 export default function MannersLibraryView({
   manners,
   onOpenManners,
   onRequestAccess,
-  searchQuery,
-  onSearchChange,
 }: MannersLibraryViewProps) {
   const { progress, isAdmin, hasContentAccess } = useAuth();
   const [topicFilter, setTopicFilter] = useState<string>('All');
@@ -35,25 +31,20 @@ export default function MannersLibraryView({
 
   const filteredManners = useMemo(() => {
     return manners.filter((m) => {
-      const matchesSearch =
-        m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.topic.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesTopic = topicFilter === 'All' || m.topic === topicFilter;
       const matchesAccess =
         accessFilter === 'All' ||
         (accessFilter === 'Free' && !m.isPremium) ||
         (accessFilter === 'Premium' && m.isPremium);
 
-      return matchesSearch && matchesTopic && matchesAccess;
+      return matchesTopic && matchesAccess;
     });
-  }, [manners, searchQuery, topicFilter, accessFilter]);
+  }, [manners, topicFilter, accessFilter]);
 
   const resetFilters = () => {
     soundFx.playClick();
     setTopicFilter('All');
     setAccessFilter('All');
-    onSearchChange('');
   };
 
   return (
@@ -77,7 +68,7 @@ export default function MannersLibraryView({
                 soundFx.playClick();
                 setAccessFilter(acc);
               }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+              className={`px-2.5 min-h-[30px] rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
                 accessFilter === acc
                   ? 'bg-[#E11D48] text-white'
                   : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
@@ -98,7 +89,7 @@ export default function MannersLibraryView({
               soundFx.playClick();
               setTopicFilter(t);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+            className={`px-3 min-h-[36px] rounded-xl text-xs font-bold shrink-0 transition-colors cursor-pointer ${
               topicFilter === t
                 ? 'bg-[#FFE4E6] dark:bg-[#881337]/50 text-[#BE123C] dark:text-[#FDA4AF]'
                 : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
@@ -108,10 +99,10 @@ export default function MannersLibraryView({
           </button>
         ))}
 
-        {(topicFilter !== 'All' || accessFilter !== 'All' || searchQuery) && (
+        {(topicFilter !== 'All' || accessFilter !== 'All') && (
           <button
             onClick={resetFilters}
-            className="px-2.5 py-1.5 text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            className="px-2.5 min-h-[36px] text-xs font-bold text-[#E11D48] dark:text-[#FDA4AF] inline-flex items-center gap-1 shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
@@ -135,7 +126,7 @@ export default function MannersLibraryView({
                     if (!canAccess) onRequestAccess(item);
                     else onOpenManners(item);
                   }}
-                  className="w-full p-3 flex items-center gap-3 text-left hover:bg-[#FFF1F2]/40 dark:hover:bg-[#1F1A30] transition-colors cursor-pointer"
+                  className="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[#FFF1F2]/40 dark:hover:bg-[#1F1A30] transition-colors cursor-pointer"
                 >
                   <div className="relative w-20 h-15 rounded-2xl overflow-hidden bg-[#FFE4E6] dark:bg-[#881337]/40 shrink-0">
                     <Image

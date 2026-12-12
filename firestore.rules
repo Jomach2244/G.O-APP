@@ -83,7 +83,7 @@ service cloud.firestore {
     // Entity Validators
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'displayName', 'email', 'role', 'status', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt', 'learningLevel', 'photoUrl', 'avatar']) &&
+        data.keys().hasOnly(['id', 'displayName', 'email', 'role', 'status', 'createdAt', 'updatedAt', 'learningLevel', 'photoUrl', 'avatar', 'themePreference']) &&
         isValidId(data.id) &&
         data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
         data.email is string && data.email.size() > 0 && data.email.size() <= 150 &&
@@ -115,9 +115,10 @@ service cloud.firestore {
         data.keys().hasOnly([
           'id', 'classId', 'termId', 'weekNumber', 'lessonOrder', 'lessonNumber',
           'title', 'slug', 'description', 'topic', 'thumbnail', 'thumbnailUrl',
-          'videoUrl', 'videoDuration', 'durationMinutes', 'durationSeconds',
+          'videoUrl', 'videoMetadata', 'videoDuration', 'durationMinutes', 'durationSeconds',
           'isPremium', 'isPublished', 'objectives', 'learningObjectives',
-          'notes', 'keyVocabulary', 'quizQuestions', 'practicePrompt',
+          'notes', 'structuredNotes', 'keyVocabulary', 'vocabularyItems',
+          'quizQuestions', 'assessmentQuestions', 'aiMetadata', 'practicePrompt',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
@@ -133,6 +134,7 @@ service cloud.firestore {
         (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 2000)) &&
         (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2000)) &&
         (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 2000)) &&
+        (!('videoMetadata' in data) || data.videoMetadata is map) &&
         (!('videoDuration' in data) || (data.videoDuration is string && data.videoDuration.size() <= 50)) &&
         (!('durationMinutes' in data) || (data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600)) &&
         (!('durationSeconds' in data) || (data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 36000)) &&
@@ -141,8 +143,12 @@ service cloud.firestore {
         (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
         (!('learningObjectives' in data) || (data.learningObjectives is list && data.learningObjectives.size() <= 50 && (data.learningObjectives.size() == 0 || data.learningObjectives[0] is string))) &&
         (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+        (!('structuredNotes' in data) || (data.structuredNotes is list && data.structuredNotes.size() <= 30)) &&
         (!('keyVocabulary' in data) || (data.keyVocabulary is list && data.keyVocabulary.size() <= 50 && (data.keyVocabulary.size() == 0 || data.keyVocabulary[0] is string))) &&
+        (!('vocabularyItems' in data) || (data.vocabularyItems is list && data.vocabularyItems.size() <= 50)) &&
         (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50)) &&
+        (!('assessmentQuestions' in data) || (data.assessmentQuestions is list && data.assessmentQuestions.size() <= 50)) &&
+        (!('aiMetadata' in data) || data.aiMetadata is map) &&
         (!('practicePrompt' in data) || (data.practicePrompt is string && data.practicePrompt.size() <= 2000)) &&
         (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 100)) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
@@ -151,10 +157,12 @@ service cloud.firestore {
     function isValidContentItem(data) {
       return data.keys().hasAll(['id', 'title', 'slug', 'category', 'thumbnail', 'level', 'published']) &&
         data.keys().hasOnly([
-          'id', 'title', 'slug', 'description', 'category', 'thumbnail', 'mediaUrl',
+          'id', 'title', 'slug', 'description', 'category', 'thumbnail', 'mediaUrl', 'videoMetadata',
           'isPremium', 'level', 'durationMinutes', 'published', 'topic',
-          'objectives', 'notes', 'transcript', 'reflectionQuestions',
-          'practicalExamples', 'quizQuestions', 'viewCount', 'createdAt', 'updatedAt'
+          'objectives', 'notes', 'structuredNotes', 'keyVocabulary', 'vocabularyItems',
+          'transcript', 'reflectionQuestions', 'practicalExamples',
+          'quizQuestions', 'assessmentQuestions', 'aiMetadata',
+          'viewCount', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
         data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
@@ -165,15 +173,21 @@ service cloud.firestore {
         data.published is bool &&
         (!('description' in data) || (data.description is string && data.description.size() <= 5000)) &&
         (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 2000)) &&
+        (!('videoMetadata' in data) || data.videoMetadata is map) &&
         (!('isPremium' in data) || data.isPremium is bool) &&
         (!('durationMinutes' in data) || (data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600)) &&
         (!('topic' in data) || (data.topic is string && data.topic.size() <= 200)) &&
         (!('objectives' in data) || (data.objectives is list && data.objectives.size() <= 50 && (data.objectives.size() == 0 || data.objectives[0] is string))) &&
         (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+        (!('structuredNotes' in data) || (data.structuredNotes is list && data.structuredNotes.size() <= 30)) &&
+        (!('keyVocabulary' in data) || (data.keyVocabulary is list && data.keyVocabulary.size() <= 50 && (data.keyVocabulary.size() == 0 || data.keyVocabulary[0] is string))) &&
+        (!('vocabularyItems' in data) || (data.vocabularyItems is list && data.vocabularyItems.size() <= 50)) &&
         (!('transcript' in data) || (data.transcript is string && data.transcript.size() <= 10000)) &&
         (!('reflectionQuestions' in data) || (data.reflectionQuestions is list && data.reflectionQuestions.size() <= 50 && (data.reflectionQuestions.size() == 0 || data.reflectionQuestions[0] is string))) &&
         (!('practicalExamples' in data) || (data.practicalExamples is list && data.practicalExamples.size() <= 50)) &&
         (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50)) &&
+        (!('assessmentQuestions' in data) || (data.assessmentQuestions is list && data.assessmentQuestions.size() <= 50)) &&
+        (!('aiMetadata' in data) || data.aiMetadata is map) &&
         (!('viewCount' in data) || (data.viewCount is number && data.viewCount >= 0)) &&
         (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 100)) &&
         (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 100));
@@ -181,18 +195,28 @@ service cloud.firestore {
 
     function isValidProtectedContent(data) {
       return data.keys().hasAll(['id', 'contentId', 'isPremium', 'updatedAt']) &&
-        data.keys().hasOnly(['id', 'contentId', 'isPremium', 'mediaUrl', 'transcript', 'notes', 'reflectionQuestions', 'practicalExamples', 'quizQuestions', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'contentId', 'isPremium', 'mediaUrl', 'videoMetadata', 'transcript',
+          'notes', 'structuredNotes', 'keyVocabulary', 'vocabularyItems',
+          'reflectionQuestions', 'practicalExamples', 'quizQuestions', 'assessmentQuestions',
+          'updatedAt'
+        ]) &&
         isValidId(data.id) &&
         isValidId(data.contentId) &&
         data.id == data.contentId &&
         data.isPremium is bool &&
         data.updatedAt is string && data.updatedAt.size() <= 100 &&
         (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 2000)) &&
+        (!('videoMetadata' in data) || data.videoMetadata is map) &&
         (!('transcript' in data) || (data.transcript is string && data.transcript.size() <= 10000)) &&
         (!('notes' in data) || (data.notes is list && data.notes.size() <= 50 && (data.notes.size() == 0 || data.notes[0] is string))) &&
+        (!('structuredNotes' in data) || (data.structuredNotes is list && data.structuredNotes.size() <= 30)) &&
+        (!('keyVocabulary' in data) || (data.keyVocabulary is list && data.keyVocabulary.size() <= 50 && (data.keyVocabulary.size() == 0 || data.keyVocabulary[0] is string))) &&
+        (!('vocabularyItems' in data) || (data.vocabularyItems is list && data.vocabularyItems.size() <= 50)) &&
         (!('reflectionQuestions' in data) || (data.reflectionQuestions is list && data.reflectionQuestions.size() <= 50 && (data.reflectionQuestions.size() == 0 || data.reflectionQuestions[0] is string))) &&
         (!('practicalExamples' in data) || (data.practicalExamples is list && data.practicalExamples.size() <= 50)) &&
-        (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50));
+        (!('quizQuestions' in data) || (data.quizQuestions is list && data.quizQuestions.size() <= 50)) &&
+        (!('assessmentQuestions' in data) || (data.assessmentQuestions is list && data.assessmentQuestions.size() <= 50));
     }
 
     function isValidContentAccess(data) {

@@ -9,7 +9,10 @@ export default function ToastContainer() {
   const { toasts, removeToast } = useAuth();
 
   return (
-    <div className="fixed bottom-20 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[60] flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none">
+    <div
+      className="fixed bottom-22 md:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[60] flex flex-col gap-2 sm:max-w-sm sm:w-full pointer-events-none"
+      style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
+    >
       <AnimatePresence>
         {toasts.map((toast) => {
           let icon = <Info className="w-4 h-4 text-[#6D28D9] dark:text-[#C4B5FD]" />;

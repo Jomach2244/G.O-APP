@@ -3,7 +3,6 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  Search,
   Flame,
   Zap,
   Bell,
@@ -21,7 +20,6 @@ import { soundFx } from '@/lib/soundEffects';
 interface AppTopBarProps {
   currentTab: AppNavTab;
   onNavigate: (tab: AppNavTab) => void;
-  onOpenSearch: () => void;
   onOpenNotifications: () => void;
   onOpenAuth: (mode?: 'signin' | 'signup') => void;
   soundEnabled: boolean;
@@ -40,7 +38,6 @@ const SCREEN_TITLES: Record<AppNavTab, string> = {
 export default function AppTopBar({
   currentTab,
   onNavigate,
-  onOpenSearch,
   onOpenNotifications,
   onOpenAuth,
   soundEnabled,
@@ -71,15 +68,15 @@ export default function AppTopBar({
         </h1>
       </div>
 
-      {/* Right: Live Streak, XP, Search, Theme, Sound, Notifications, Profile Avatar */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      {/* Right: Live Streak, XP, Theme, Sound, Notifications, Profile Avatar */}
+      <div className="flex items-center gap-1.5 shrink-0">
         {/* Streak & XP interactive triggers (tap opens Profile/Progress) */}
         <button
           onClick={() => {
             soundFx.playClick();
             onNavigate('mylearning');
           }}
-          className="flex items-center gap-2 px-2.5 py-1.5 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#C4B5FD] dark:hover:border-[#5B21B6] rounded-xl transition-all active:scale-95 cursor-pointer"
+          className="flex items-center gap-2 px-2.5 h-9.5 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#C4B5FD] dark:hover:border-[#5B21B6] rounded-xl transition-all active:scale-95 cursor-pointer"
           title="View streak & XP progress"
         >
           <span className="flex items-center gap-1 text-xs font-bold text-orange-600 dark:text-orange-400 tabular-nums">
@@ -91,19 +88,6 @@ export default function AppTopBar({
             <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
             <span>{stats.totalXp}</span>
           </span>
-        </button>
-
-        {/* Search Trigger */}
-        <button
-          onClick={() => {
-            soundFx.playClick();
-            onOpenSearch();
-          }}
-          className="w-9 h-9 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-white dark:hover:bg-[#1F1A30] rounded-xl transition-colors cursor-pointer active:scale-95"
-          title="Quick Search"
-          aria-label="Search app"
-        >
-          <Search className="w-4 h-4" />
         </button>
 
         {/* Theme Switcher */}
@@ -129,11 +113,11 @@ export default function AppTopBar({
             soundFx.playClick();
             onOpenNotifications();
           }}
-          className="relative w-9 h-9 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-white dark:hover:bg-[#1F1A30] rounded-xl transition-colors cursor-pointer active:scale-95"
+          className="relative w-9.5 h-9.5 flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-white dark:hover:bg-[#1F1A30] rounded-xl transition-colors cursor-pointer active:scale-95"
           title="Notifications"
           aria-label="Notifications"
         >
-          <Bell className="w-4 h-4" />
+          <Bell className="w-4.5 h-4.5" />
           <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-[#E11D48] rounded-full ring-2 ring-[#F6F4FB] dark:ring-[#0D0B14]" />
         </button>
 
@@ -142,11 +126,11 @@ export default function AppTopBar({
           <Link
             href="/admin"
             onClick={() => soundFx.playClick()}
-            className="md:hidden w-9 h-9 flex items-center justify-center rounded-xl transition-colors cursor-pointer active:scale-95 text-[#6D28D9] dark:text-[#C4B5FD] bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#C4B5FD] dark:hover:border-[#5B21B6]"
+            className="md:hidden w-9.5 h-9.5 flex items-center justify-center rounded-xl transition-colors cursor-pointer active:scale-95 text-[#6D28D9] dark:text-[#C4B5FD] bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] hover:border-[#C4B5FD] dark:hover:border-[#5B21B6]"
             title="Admin Console"
             aria-label="Open Admin Console"
           >
-            <ShieldCheck className="w-4 h-4" />
+            <ShieldCheck className="w-4.5 h-4.5" />
           </Link>
         )}
 
@@ -157,7 +141,7 @@ export default function AppTopBar({
               soundFx.playClick();
               onNavigate('mylearning');
             }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center font-display font-bold text-xs shrink-0 transition-all active:scale-95 cursor-pointer border-b-2 ${
+            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center font-display font-bold text-xs shrink-0 transition-all active:scale-95 cursor-pointer border-b-2 ${
               currentTab === 'mylearning'
                 ? 'bg-[#6D28D9] text-white border-[#4C1D95]'
                 : 'bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#5B21B6] dark:text-[#C4B5FD] border-[#DDD6FE] dark:border-[#5B21B6] hover:bg-[#DDD6FE] dark:hover:bg-[#3A2775]'

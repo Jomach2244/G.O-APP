@@ -12,6 +12,8 @@
 8. **Authoritative Content Access Invariant**: Per-user permissions at `/contentAccess/{userId}__{contentId}` are deterministic (`id == userId + '__' + contentId`) to prevent duplicate grants. Only active support/owner admins (`isSupportAdmin()`) can grant or revoke content access, and `/protectedContent/{contentId}` enforces `isAdmin() || isFreeContent(contentId) || (hasActiveUserDoc() && hasActiveContentAccess(request.auth.uid, contentId))`.
 9. **Suspended Staff & User Revocation Invariant**: Any `/users/{uid}` document with `status != 'active'` immediately fails `hasActiveUserDoc()` and loses all staff/admin privileges as well as premium `protectedContent` access.
 10. **Audit Log Immutability & Settings Ownership**: `/activityLogs/{logId}` entries can only be created by active admins and can never be updated or deleted. Application settings (`/appSettings/{settingId}`) are publicly readable for school defaults and writable only by `isOwner()`.
+11. **AI Analysis & Draft Review Isolation**: AI video analysis endpoints (`/api/ai/analyze-lesson`, `/api/ai/regenerate-section`) require verified Firebase ID tokens belonging to active `owner` or `content_manager` accounts and enforce SSRF guards on remote URLs. Unapproved AI drafts stored in `aiMetadata.draft` are excluded from `/protectedContent` and stripped for non-admin learners.
+12. **Multi-Provider Video Inspection & Protected Playback Metadata**: Video link inspection (`/api/video/inspect`) requires verified active staff authentication (`owner` or `content_manager`), blocks private/internal/SSRF addresses, validates remote MIME types and framing policies, and persists normalized `videoMetadata` safely inside `/courseLessons`, `/content` (free items), and `/protectedContent` (stripped from public catalog for premium items).
 
 ---
 
@@ -35,3 +37,6 @@
 | 14 | Locked Protected Payload Scrape | `/protectedContent/gm-05` | Unapproved or revoked student calls `getDoc` on premium Good Manners payload | `PERMISSION_DENIED` |
 | 15 | Cross-Student Access Request Tampering | `/accessRequests/req-101` | Student updates their own request `status` from `"pending"` to `"approved"` | `PERMISSION_DENIED` |
 | 16 | Suspended Staff Mutation | `/content/gm-05` | Suspended `content_manager` attempts to edit or publish content | `PERMISSION_DENIED` |
+| 17 | Student AI Endpoint Invocation | `POST /api/ai/analyze-lesson` | Student Bearer token requests AI generation | `403 FORBIDDEN` |
+| 18 | Localhost / Metadata SSRF Video URL | `POST /api/ai/analyze-lesson` | Admin submits `http://169.254.169.254/latest/meta-data` | `422 / Blocked` |
+

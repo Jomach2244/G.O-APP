@@ -167,7 +167,7 @@ export default function GoodMannersDetailModal({
             </button>
           </div>
 
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 bg-[#F6F4FB] dark:bg-[#0D0B14]">
+          <div className="overflow-y-auto flex-1 p-3.5 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 bg-[#F6F4FB] dark:bg-[#0D0B14]">
             {/* Visual Stage */}
             <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#BE123C] to-[#E11D48] p-5 sm:p-7 text-white shadow-sm flex flex-col items-center justify-center text-center border-b-4 border-[#9F1239]">
               {verifyingAccess ? (
@@ -340,7 +340,7 @@ export default function GoodMannersDetailModal({
                         value={reflectionAnswer}
                         onChange={(e) => setReflectionAnswer(e.target.value)}
                         placeholder="Write your short reflection here..."
-                        className="w-full text-xs p-3 bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-xl focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
+                        className="w-full text-base sm:text-xs p-3 bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-xl focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
                       />
                       <div className="flex justify-end">
                         <button

@@ -13,9 +13,6 @@ import {
   CheckCircle2,
   Lock,
   ArrowRight,
-  FileText,
-  ListChecks,
-  Sparkles,
   Share2,
   Loader2,
   ShieldAlert,
@@ -26,6 +23,7 @@ import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
 import { soundFx } from '@/lib/soundEffects';
 import { parseVideoSource } from '@/lib/videoUtils';
 import LessonVideoPlayer from '@/components/LessonVideoPlayer';
+import LessonMaterialsPanel from '@/components/course/LessonMaterialsPanel';
 
 interface VideoPlayerModalProps {
   lesson: ContentItem | null;
@@ -55,9 +53,6 @@ export default function VideoPlayerModal({
   const [currentTime, setCurrentTime] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [isMuted, setIsMuted] = useState(false);
-  const [activeTab, setActiveTab] = useState<'objectives' | 'notes' | 'quiz'>('objectives');
-  const [quizSelection, setQuizSelection] = useState<number | null>(null);
-  const [quizAnswered, setQuizAnswered] = useState(false);
 
   const [verificationState, setVerificationState] = useState<{
     key: string;
@@ -83,8 +78,6 @@ export default function VideoPlayerModal({
         if (!mounted) return;
         setIsPlaying(false);
         setCurrentTime(0);
-        setQuizSelection(null);
-        setQuizAnswered(false);
         setVerificationState({
           key: reqKey,
           hasAccess: res.hasAccess,
@@ -134,15 +127,33 @@ export default function VideoPlayerModal({
   const effectiveMediaUrl = isUnlocked
     ? protectedPayload?.mediaUrl ?? lesson?.mediaUrl
     : undefined;
+  const effectiveVideoMetadata = isUnlocked
+    ? protectedPayload?.videoMetadata ?? lesson?.videoMetadata
+    : undefined;
+  const effectiveStructuredNotes = isUnlocked
+    ? protectedPayload?.structuredNotes ?? lesson?.structuredNotes
+    : undefined;
   const effectiveNotes = isUnlocked
     ? protectedPayload?.notes ?? lesson?.notes
+    : undefined;
+  const effectiveVocabularyItems = isUnlocked
+    ? protectedPayload?.vocabularyItems ?? lesson?.vocabularyItems
+    : undefined;
+  const effectiveKeyVocabulary = isUnlocked
+    ? protectedPayload?.keyVocabulary ?? lesson?.keyVocabulary
+    : undefined;
+  const effectiveAssessmentQuestions = isUnlocked
+    ? protectedPayload?.assessmentQuestions ?? lesson?.assessmentQuestions
     : undefined;
   const effectiveQuiz = isUnlocked
     ? protectedPayload?.quizQuestions ?? lesson?.quizQuestions
     : undefined;
 
-  const videoSource = useMemo(() => parseVideoSource(effectiveMediaUrl), [effectiveMediaUrl]);
-  const hasRealVideo = videoSource.type === 'youtube' || videoSource.type === 'direct';
+  const videoSource = useMemo(
+    () => parseVideoSource(effectiveMediaUrl, effectiveVideoMetadata),
+    [effectiveMediaUrl, effectiveVideoMetadata]
+  );
+  const hasRealVideo = videoSource.playbackMethod !== 'none';
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -230,7 +241,7 @@ export default function VideoPlayerModal({
             </div>
           </div>
 
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4 sm:space-y-5 bg-[#F6F4FB] dark:bg-[#0D0B14]">
+          <div className="overflow-y-auto flex-1 p-3.5 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 sm:space-y-5 bg-[#F6F4FB] dark:bg-[#0D0B14]">
             {/* Player Stage Area */}
             <div className="relative rounded-2xl overflow-hidden bg-[#1E162B] w-full shadow-md border-2 border-[#2D1F44]">
               {verifyingAccess ? (
@@ -243,6 +254,7 @@ export default function VideoPlayerModal({
               ) : !isLocked ? (
                 <LessonVideoPlayer
                   videoUrl={effectiveMediaUrl}
+                  videoMetadata={effectiveVideoMetadata}
                   title={lesson.title}
                   thumbnail={lesson.thumbnail || '/images/category_video_lessons.jpg'}
                   playbackSpeed={playbackSpeed}
@@ -431,130 +443,19 @@ export default function VideoPlayerModal({
               )}
             </div>
 
-            {/* Segmented Tab Switcher */}
-            <div className="bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
-              <div className="p-1.5 bg-[#FAF9FD] dark:bg-[#120F1D] border-b border-[#E4DFEF] dark:border-[#2E2646] flex gap-1 overflow-x-auto no-scrollbar">
-                <button
-                  onClick={() => setActiveTab('objectives')}
-                  className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
-                    activeTab === 'objectives'
-                      ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
-                      : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                  }`}
-                >
-                  <ListChecks className="w-3.5 h-3.5" />
-                  <span>Objectives</span>
-                </button>
-                {isUnlocked && (
-                  <button
-                    onClick={() => setActiveTab('notes')}
-                    className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
-                      activeTab === 'notes'
-                        ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
-                        : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Notes</span>
-                  </button>
-                )}
-                {isUnlocked && effectiveQuiz && effectiveQuiz.length > 0 && (
-                  <button
-                    onClick={() => setActiveTab('quiz')}
-                    className={`flex-1 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
-                      activeTab === 'quiz'
-                        ? 'bg-white dark:bg-[#221C36] text-[#6D28D9] dark:text-[#C4B5FD] shadow-xs border border-[#E4DFEF] dark:border-[#3D325B]'
-                        : 'text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA]'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Quick Check</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="p-4">
-                {activeTab === 'objectives' && (
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-semibold text-[#6B607C] dark:text-[#A79BBF]">
-                      By the end of this lesson, you will be able to:
-                    </p>
-                    <ul className="space-y-2">
-                      {(lesson.objectives || [
-                        'Understand the core grammar and vocabulary principles demonstrated',
-                        'Speak with clear vowel and consonant articulation',
-                        'Apply this structure in your everyday conversation',
-                      ]).map((obj, i) => (
-                        <li key={i} className="text-xs font-medium text-[#1E162B] dark:text-[#F4F1FA] flex items-start gap-2.5">
-                          <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
-                          <span>{obj}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {activeTab === 'notes' && isUnlocked && (
-                  <div className="space-y-2">
-                    <span className="text-[11px] font-extrabold text-[#6D28D9] dark:text-[#C4B5FD] uppercase tracking-wider block">
-                      Study Summary & Practice Advice
-                    </span>
-                    {(effectiveNotes || [
-                      'Speak words out loud to develop tongue and lip muscle memory.',
-                      'Write down three sample sentences using the words introduced in the lesson.',
-                    ]).map((note, idx) => (
-                      <p key={idx} className="text-xs text-[#1E162B] dark:text-[#F4F1FA] font-medium leading-relaxed">
-                        • {note}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {activeTab === 'quiz' && isUnlocked && effectiveQuiz && effectiveQuiz.length > 0 && (
-                  <div className="space-y-3">
-                    <div className="font-display text-xs font-extrabold text-[#1E162B] dark:text-[#F4F1FA]">
-                      {effectiveQuiz[0].question}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {effectiveQuiz[0].options.map((opt, idx) => {
-                        const isSelected = quizSelection === idx;
-                        const isCorrect = idx === effectiveQuiz[0].correctIndex;
-                        let btnStyle = 'bg-white dark:bg-[#1F1A30] border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6]';
-
-                        if (quizAnswered) {
-                          if (isCorrect) btnStyle = 'bg-[#ECFDF5] dark:bg-[#064E3B]/55 border-[#10B981] text-emerald-900 dark:text-emerald-200 font-bold';
-                          else if (isSelected) btnStyle = 'bg-[#FFE4E6] dark:bg-[#881337]/50 border-[#E11D48] text-rose-900 dark:text-rose-200';
-                        } else if (isSelected) {
-                          btnStyle = 'border-[#6D28D9] bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD]';
-                        }
-
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => {
-                              if (!quizAnswered) {
-                                setQuizSelection(idx);
-                                setQuizAnswered(true);
-                                if (isCorrect) soundFx.playSuccess();
-                                else soundFx.playError();
-                              }
-                            }}
-                            className={`p-3 rounded-xl border-2 border-b-4 text-xs font-semibold text-left transition-all cursor-pointer ${btnStyle}`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {quizAnswered && (
-                      <div className="p-3 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-xl text-xs text-[#6B607C] dark:text-[#A79BBF] border border-[#E4DFEF] dark:border-[#2E2646]">
-                        <strong className="text-[#1E162B] dark:text-[#F4F1FA]">Explanation:</strong> {effectiveQuiz[0].explanation}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
+            {/* Approved Learning Materials */}
+            <LessonMaterialsPanel
+              lessonKey={lesson.id}
+              objectives={lesson.objectives}
+              vocabularyItems={effectiveVocabularyItems}
+              keyVocabulary={effectiveKeyVocabulary}
+              structuredNotes={effectiveStructuredNotes}
+              notes={effectiveNotes}
+              assessmentQuestions={effectiveAssessmentQuestions}
+              quizQuestions={effectiveQuiz}
+              isLockedContent={!isUnlocked}
+              variant="card"
+            />
 
             {nextLesson && (
               <div className="p-3.5 bg-white dark:bg-[#171324] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] flex items-center justify-between gap-3">

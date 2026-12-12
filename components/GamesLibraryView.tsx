@@ -23,7 +23,7 @@ export default function GamesLibraryView() {
             soundFx.playClick();
             setActiveGame(null);
           }}
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:text-[#5B21B6] dark:hover:text-[#DDD6FE] py-1.5 cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D28D9] dark:text-[#C4B5FD] hover:text-[#5B21B6] dark:hover:text-[#DDD6FE] min-h-[38px] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Games Lab</span>
@@ -80,12 +80,14 @@ export default function GamesLibraryView() {
   ];
 
   return (
-    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 text-[#1E162B] dark:text-[#F4F1FA]">
+    <div className="px-3.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 text-[#1E162B] dark:text-[#F4F1FA]">
       {/* Pip Coach Banner */}
-      <div className="flex items-center gap-3">
-        <AppMascot mood="cheering" size="md" />
-        <div className="bg-white dark:bg-[#171324] rounded-2xl rounded-tl-sm border border-[#E4DFEF] dark:border-[#2E2646] px-4 py-2.5 flex-1">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#059669] dark:text-[#34D399]">
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="shrink-0 scale-90 sm:scale-100 origin-left">
+          <AppMascot mood="cheering" size="md" />
+        </div>
+        <div className="bg-white dark:bg-[#171324] rounded-2xl rounded-tl-sm border border-[#E4DFEF] dark:border-[#2E2646] px-3.5 sm:px-4 py-2 sm:py-2.5 flex-1 min-w-0">
+          <div className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-[#059669] dark:text-[#34D399]">
             Practice Arena
           </div>
           <h2 className="font-display font-bold text-sm sm:text-base text-[#1E162B] dark:text-[#F4F1FA]">
@@ -134,7 +136,7 @@ export default function GamesLibraryView() {
                   <span>Best: {game.best} pts</span>
                 </div>
                 <span
-                  className={`px-4 py-2 text-white text-xs font-bold rounded-xl border-b-3 inline-flex items-center gap-1 ${game.btnBg}`}
+                  className={`px-4 min-h-[38px] text-white text-xs font-bold rounded-xl border-b-3 inline-flex items-center justify-center gap-1 ${game.btnBg}`}
                 >
                   Play Now
                 </span>

@@ -1,24 +1,35 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import Image from 'next/image';
 import {
   Film,
   Plus,
-  Search,
   CheckCircle2,
   Trash2,
   Edit2,
   Clock,
   X,
-  Play,
   AlertCircle,
   Youtube,
   Video,
+  Globe,
+  Download,
   Lock,
   Unlock,
 } from 'lucide-react';
-import { CourseLesson, SchoolClassId, TermId, User } from '@/lib/types';
+import { auth } from '@/lib/firebase';
+import {
+  AssessmentQuestion,
+  CourseLesson,
+  DetectedVideoMetadata,
+  LegacyQuizQuestion,
+  LessonAiMetadata,
+  LessonNoteSection,
+  SchoolClassId,
+  TermId,
+  User,
+  VocabularyItem,
+} from '@/lib/types';
 import {
   SCHOOL_CLASSES,
   COURSE_TERMS,
@@ -33,8 +44,15 @@ import {
   extractFriendlyFirestoreError,
   sanitizeSafeUrl,
 } from '@/lib/firestoreService';
-import { parseVideoSource } from '@/lib/videoUtils';
-import LessonVideoPlayer from '@/components/LessonVideoPlayer';
+import {
+  isConfiguredNextImageUrl,
+  isPlayableVideoSource,
+  parseVideoSource,
+  toStoredVideoMetadata,
+  VideoInspectionResponse,
+} from '@/lib/videoUtils';
+import AiLessonGeneratorPanel, { ApprovedMaterialsPatch } from './AiLessonGeneratorPanel';
+import VideoUrlInputSection from './VideoUrlInputSection';
 
 interface CourseLessonsAdminTabProps {
   currentUser: User | null;
@@ -80,19 +98,26 @@ export default function CourseLessonsAdminTab({
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedTerm, setSelectedTerm] = useState<string>('all');
   const [selectedWeek, setSelectedWeek] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLesson, setEditingLesson] = useState<CourseLesson | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [showVideoPreview, setShowVideoPreview] = useState(false);
   const [togglingLessonId, setTogglingLessonId] = useState<string | null>(null);
 
   // In-App Delete Confirmation Modal State
   const [deletingLesson, setDeletingLesson] = useState<CourseLesson | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
+  const [videoMetadata, setVideoMetadata] = useState<DetectedVideoMetadata | undefined>(undefined);
+  const [aiMetadata, setAiMetadata] = useState<LessonAiMetadata | undefined>(undefined);
+  const [approvedVocabularyItems, setApprovedVocabularyItems] = useState<VocabularyItem[] | undefined>(undefined);
+  const [approvedStructuredNotes, setApprovedStructuredNotes] = useState<LessonNoteSection[] | undefined>(undefined);
+  const [approvedNotes, setApprovedNotes] = useState<string[] | undefined>(undefined);
+  const [approvedAssessmentQuestions, setApprovedAssessmentQuestions] = useState<AssessmentQuestion[] | undefined>(undefined);
+  const [approvedQuizQuestions, setApprovedQuizQuestions] = useState<LegacyQuizQuestion[] | undefined>(undefined);
 
   // Form Fields
   const [formData, setFormData] = useState({
@@ -112,26 +137,19 @@ export default function CourseLessonsAdminTab({
     keyVocabularyText: '',
   });
 
-  const parsedPreviewSource = useMemo(
-    () => parseVideoSource(formData.videoUrl),
-    [formData.videoUrl]
-  );
+  const targetAudienceLabel = useMemo(() => {
+    const cls = SCHOOL_CLASSES.find((c) => c.id === formData.classId);
+    return cls ? `${cls.name} (${cls.stage}, Ages ${cls.ageRange})` : 'Primary English Learner';
+  }, [formData.classId]);
 
   const filteredLessons = useMemo(() => {
     return lessons.filter((l) => {
       if (selectedClass !== 'all' && l.classId !== selectedClass) return false;
       if (selectedTerm !== 'all' && l.termId !== selectedTerm) return false;
       if (selectedWeek !== 'all' && l.weekNumber !== Number(selectedWeek)) return false;
-      if (
-        searchQuery.trim() &&
-        !l.title.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !l.topic.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
-        return false;
-      }
       return true;
     });
-  }, [lessons, selectedClass, selectedTerm, selectedWeek, searchQuery]);
+  }, [lessons, selectedClass, selectedTerm, selectedWeek]);
 
   const handleOpenCreateModal = () => {
     const nextId = `les-${Date.now().toString().slice(-6)}`;
@@ -151,9 +169,16 @@ export default function CourseLessonsAdminTab({
       objectivesText: 'Understand the sound\nPractice vocal articulation\nApply in everyday words',
       keyVocabularyText: 'Sound, Phonics, Articulation',
     });
+    setSelectedVideoFile(null);
+    setVideoMetadata(undefined);
+    setAiMetadata(undefined);
+    setApprovedVocabularyItems(undefined);
+    setApprovedStructuredNotes(undefined);
+    setApprovedNotes(undefined);
+    setApprovedAssessmentQuestions(undefined);
+    setApprovedQuizQuestions(undefined);
     setEditingLesson(null);
     setSaveError('');
-    setShowVideoPreview(false);
     setIsModalOpen(true);
   };
 
@@ -176,8 +201,28 @@ export default function CourseLessonsAdminTab({
       objectivesText: lesson.objectives?.join('\n') || '',
       keyVocabularyText: lesson.keyVocabulary?.join(', ') || '',
     });
-    setShowVideoPreview(false);
+    setSelectedVideoFile(null);
+    setVideoMetadata(lesson.videoMetadata);
+    setAiMetadata(lesson.aiMetadata);
+    setApprovedVocabularyItems(lesson.vocabularyItems);
+    setApprovedStructuredNotes(lesson.structuredNotes);
+    setApprovedNotes(lesson.notes);
+    setApprovedAssessmentQuestions(lesson.assessmentQuestions);
+    setApprovedQuizQuestions(lesson.quizQuestions);
     setIsModalOpen(true);
+  };
+
+  const handleApplyApprovedMaterials = (patch: ApprovedMaterialsPatch) => {
+    setFormData((prev) => ({
+      ...prev,
+      objectivesText: patch.objectives ? patch.objectives.join('\n') : prev.objectivesText,
+      keyVocabularyText: patch.keyVocabulary ? patch.keyVocabulary.join(', ') : prev.keyVocabularyText,
+    }));
+    if (patch.vocabularyItems) setApprovedVocabularyItems(patch.vocabularyItems);
+    if (patch.structuredNotes) setApprovedStructuredNotes(patch.structuredNotes);
+    if (patch.notes) setApprovedNotes(patch.notes);
+    if (patch.assessmentQuestions) setApprovedAssessmentQuestions(patch.assessmentQuestions);
+    if (patch.quizQuestions) setApprovedQuizQuestions(patch.quizQuestions);
   };
 
   const refreshLessonsFromServer = async () => {
@@ -264,15 +309,62 @@ export default function CourseLessonsAdminTab({
 
     setIsSaving(true);
     try {
-      const validatedVideoUrl = sanitizeSafeUrl(
-        parseVideoSource(formData.videoUrl).originalUrl || formData.videoUrl
-      );
+      const rawVideoInput = formData.videoUrl.trim();
+      let effectiveMeta = videoMetadata;
+      let parsed = parseVideoSource(rawVideoInput, effectiveMeta);
 
-      const parsed = parseVideoSource(validatedVideoUrl);
+      // If the URL needs server inspection (e.g., extensionless CDN link) and hasn't been inspected yet, probe it before saving
+      if (rawVideoInput && parsed.playbackMethod === 'invalid' && parsed.needsServerInspection && auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/video/inspect', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ url: rawVideoInput }),
+          });
+          const inspected = (await res.json()) as VideoInspectionResponse;
+          effectiveMeta = toStoredVideoMetadata(parsed, inspected);
+          setVideoMetadata(effectiveMeta);
+          parsed = parseVideoSource(rawVideoInput, effectiveMeta);
+        } catch {
+          // Fall through to validation error below
+        }
+      }
+
+      if (rawVideoInput && (parsed.playbackMethod === 'invalid' || effectiveMeta?.accessible === false)) {
+        const msg =
+          effectiveMeta?.statusMessage ||
+          parsed.errorMessage ||
+          'This video URL is invalid, private, or cannot be played.';
+        setSaveError(msg);
+        addToast('error', 'Invalid Video Link', msg);
+        return;
+      }
+
+      const validatedVideoUrl = rawVideoInput
+        ? sanitizeSafeUrl(parsed.normalizedUrl || parsed.originalUrl || rawVideoInput)
+        : '';
+
+      const baseStoredMeta = rawVideoInput ? toStoredVideoMetadata(parsed) : undefined;
+      const resolvedVideoMetadata: DetectedVideoMetadata | undefined = baseStoredMeta
+        ? effectiveMeta && effectiveMeta.normalizedUrl === baseStoredMeta.normalizedUrl
+          ? { ...baseStoredMeta, ...effectiveMeta }
+          : baseStoredMeta
+        : undefined;
+
+      const candidateParsedThumb =
+        resolvedVideoMetadata?.thumbnailUrl || parsed.thumbnailUrl;
+      const safeParsedThumb = isConfiguredNextImageUrl(candidateParsedThumb)
+        ? candidateParsedThumb
+        : undefined;
+
       const resolvedThumbnail =
         formData.thumbnail.trim() && formData.thumbnail !== '/images/category_video_lessons.jpg'
           ? sanitizeSafeUrl(formData.thumbnail)
-          : parsed.thumbnailUrl || '/images/category_video_lessons.jpg';
+          : safeParsedThumb || '/images/category_video_lessons.jpg';
 
       const objectives = formData.objectivesText
         .split('\n')
@@ -303,12 +395,19 @@ export default function CourseLessonsAdminTab({
           formData.description.trim() || 'Weekly school curriculum English video lesson.',
         thumbnail: resolvedThumbnail,
         videoUrl: validatedVideoUrl,
+        videoMetadata: resolvedVideoMetadata,
         durationMinutes: Math.max(1, Number(formData.durationMinutes) || 10),
         durationSeconds: Math.max(60, (Number(formData.durationMinutes) || 10) * 60),
         isPremium: formData.isPremium,
         isPublished: true,
         objectives: objectives.length > 0 ? objectives : ['Master oral clarity and pronunciation.'],
         keyVocabulary,
+        vocabularyItems: approvedVocabularyItems,
+        structuredNotes: approvedStructuredNotes,
+        notes: approvedNotes,
+        assessmentQuestions: approvedAssessmentQuestions,
+        quizQuestions: approvedQuizQuestions,
+        aiMetadata,
         createdAt: editingLesson?.createdAt || new Date().toISOString(),
         updatedAt: editingLesson?.updatedAt,
       };
@@ -370,8 +469,10 @@ export default function CourseLessonsAdminTab({
     }
   };
 
-  const youtubeCount = useMemo(
-    () => lessons.filter((l) => parseVideoSource(l.videoUrl).type === 'youtube').length,
+  const playableVideoCount = useMemo(
+    () =>
+      lessons.filter((l) => isPlayableVideoSource(parseVideoSource(l.videoUrl, l.videoMetadata)))
+        .length,
     [lessons]
   );
 
@@ -388,7 +489,7 @@ export default function CourseLessonsAdminTab({
               Curriculum Lesson Manager
             </h2>
             <p className="text-xs text-[#6B607C] dark:text-[#A79BBF] mt-0.5 max-w-xl leading-relaxed">
-              Add YouTube videos, MP4 streams, learning objectives, and weekly drills across Reception 1 to Year 12.
+              Add YouTube, Vimeo, Google Drive, Dropbox, Loom, direct MP4/WebM streams, and weekly drills across Reception 1 to Year 12.
             </p>
           </div>
 
@@ -416,9 +517,9 @@ export default function CourseLessonsAdminTab({
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
-            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">YouTube Embeds</div>
+            <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">Playable Videos</div>
             <div className="font-display font-extrabold text-lg text-[#E11D48] dark:text-[#FDA4AF] font-mono tabular-nums mt-0.5">
-              {youtubeCount}
+              {playableVideoCount}
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36]">
@@ -430,13 +531,13 @@ export default function CourseLessonsAdminTab({
         </div>
       </div>
 
-      {/* Filters & Search */}
-      <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3.5 flex flex-col lg:flex-row gap-2.5 lg:items-center lg:justify-between text-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+      {/* Curriculum Filters */}
+      <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3.5 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
+            className="w-full min-h-[40px] px-3 py-2 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All 16 Classes</option>
             {SCHOOL_CLASSES.map((cls) => (
@@ -449,7 +550,7 @@ export default function CourseLessonsAdminTab({
           <select
             value={selectedTerm}
             onChange={(e) => setSelectedTerm(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
+            className="w-full min-h-[40px] px-3 py-2 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All Terms</option>
             {COURSE_TERMS.map((t) => (
@@ -462,7 +563,7 @@ export default function CourseLessonsAdminTab({
           <select
             value={selectedWeek}
             onChange={(e) => setSelectedWeek(e.target.value)}
-            className="px-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
+            className="w-full min-h-[40px] px-3 py-2 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl font-semibold text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
           >
             <option value="all">All Weeks</option>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
@@ -471,17 +572,6 @@ export default function CourseLessonsAdminTab({
               </option>
             ))}
           </select>
-        </div>
-
-        <div className="relative lg:w-64">
-          <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search lesson or topic..."
-            className="w-full pl-8 pr-3 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-          />
         </div>
       </div>
 
@@ -519,13 +609,13 @@ export default function CourseLessonsAdminTab({
             {filteredLessons.map((les) => {
               const cls = SCHOOL_CLASSES.find((c) => c.id === les.classId);
               const term = COURSE_TERMS.find((t) => t.id === les.termId);
-              const vidSrc = parseVideoSource(les.videoUrl);
+              const vidSrc = parseVideoSource(les.videoUrl, les.videoMetadata);
               const isBusy = togglingLessonId === les.id;
 
               return (
                 <div
                   key={les.id}
-                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] transition-colors"
+                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30] transition-colors"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-2xl bg-[#EDE9FE] dark:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] flex items-center justify-center font-display font-extrabold text-xs shrink-0 font-mono tabular-nums">
@@ -552,28 +642,59 @@ export default function CourseLessonsAdminTab({
                         <span>·</span>
                         <span className="truncate">{les.topic}</span>
                         <span>·</span>
-                        {vidSrc.type === 'youtube' ? (
+                        {vidSrc.provider === 'youtube' ? (
                           <span className="inline-flex items-center gap-1 font-bold text-[#E11D48] dark:text-[#FDA4AF]">
                             <Youtube className="w-3.5 h-3.5" />
                             <span>YouTube</span>
                           </span>
-                        ) : vidSrc.type === 'direct' ? (
+                        ) : vidSrc.playbackMethod === 'direct_video' ? (
                           <span className="inline-flex items-center gap-1 font-bold text-[#0284C7] dark:text-[#7DD3FC]">
                             <Video className="w-3.5 h-3.5" />
-                            <span>MP4 Video</span>
+                            <span>{vidSrc.providerLabel}</span>
+                          </span>
+                        ) : vidSrc.playbackMethod === 'embed_iframe' ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
+                            <Globe className="w-3.5 h-3.5" />
+                            <span>{vidSrc.providerLabel}</span>
+                          </span>
+                        ) : vidSrc.playbackMethod === 'download_only' ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-[#FCD34D]">
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{vidSrc.providerLabel}</span>
+                          </span>
+                        ) : vidSrc.playbackMethod === 'invalid' ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-rose-600 dark:text-rose-300">
+                            <AlertCircle className="w-3.5 h-3.5" />
+                            <span>Invalid Link</span>
                           </span>
                         ) : (
                           <span className="text-[#6B607C] dark:text-[#A79BBF]">Audio / Slides</span>
+                        )}
+                        {les.aiMetadata?.status && les.aiMetadata.status !== 'idle' && (
+                          <>
+                            <span>·</span>
+                            <span
+                              className={`font-bold ${
+                                les.aiMetadata.status === 'approved'
+                                  ? 'text-[#059669] dark:text-[#6EE7B7]'
+                                  : les.aiMetadata.status === 'failed'
+                                  ? 'text-[#E11D48] dark:text-[#FDA4AF]'
+                                  : 'text-[#6D28D9] dark:text-[#C4B5FD]'
+                              }`}
+                            >
+                              AI {les.aiMetadata.status === 'approved' ? 'Ready' : les.aiMetadata.status}
+                            </span>
+                          </>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 pl-13 sm:pl-0">
                     <button
                       onClick={() => handleTogglePremium(les)}
                       disabled={isBusy}
-                      className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
                         les.isPremium
                           ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
                           : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
@@ -583,20 +704,22 @@ export default function CourseLessonsAdminTab({
                       {les.isPremium ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
                       <span>{isBusy ? 'Saving...' : les.isPremium ? 'Premium' : 'Free'}</span>
                     </button>
-                    <button
-                      onClick={() => handleOpenEditModal(les)}
-                      className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
-                      title="Edit Lesson"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setDeletingLesson(les)}
-                      className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] hover:bg-rose-50 dark:hover:bg-[#881337]/40 rounded-xl transition-colors flex items-center justify-center cursor-pointer"
-                      title="Delete Lesson"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleOpenEditModal(les)}
+                        className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                        title="Edit Lesson"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setDeletingLesson(les)}
+                        className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] hover:bg-rose-50 dark:hover:bg-[#881337]/40 rounded-xl transition-colors flex items-center justify-center cursor-pointer"
+                        title="Delete Lesson"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -626,7 +749,7 @@ export default function CourseLessonsAdminTab({
                   {editingLesson ? 'Edit Course Lesson' : 'Upload Course Lesson'}
                 </h3>
                 <p className="text-[11px] text-[#6B607C] dark:text-[#A79BBF]">
-                  Supports YouTube links (`youtube.com`, `youtu.be`, Shorts) and MP4 streams
+                  Supports YouTube, Vimeo, Google Drive, Dropbox, Loom, direct MP4/WebM &amp; embeds
                 </p>
               </div>
               <button
@@ -638,7 +761,7 @@ export default function CourseLessonsAdminTab({
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSaveLesson} className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+            <form onSubmit={handleSaveLesson} className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 overflow-y-auto flex-1 text-xs">
               {saveError && (
                 <div className="p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-[#BE123C]/60 text-rose-900 dark:text-[#FDA4AF] rounded-2xl flex items-start gap-2 font-semibold">
                   <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF] shrink-0 mt-0.5" />
@@ -736,119 +859,57 @@ export default function CourseLessonsAdminTab({
                 </div>
               </div>
 
-              {/* Video URL + Live Detection Preview */}
-              <div className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
-                      YouTube Link or Video URL
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.videoUrl}
-                      onChange={(e) => {
-                        setFormData({ ...formData, videoUrl: e.target.value });
-                        setShowVideoPreview(false);
-                      }}
-                      placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                      className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-                    />
-                  </div>
+              {/* Multi-Provider Video URL + Duration + Verification Preview */}
+              <div className="space-y-3">
+                <VideoUrlInputSection
+                  value={formData.videoUrl}
+                  onChange={(nextUrl) => setFormData((prev) => ({ ...prev, videoUrl: nextUrl }))}
+                  videoMetadata={videoMetadata}
+                  onChangeVideoMetadata={setVideoMetadata}
+                  titleForPreview={formData.title}
+                  currentThumbnail={formData.thumbnail}
+                  onSuggestThumbnail={(thumbUrl) =>
+                    setFormData((prev) => ({ ...prev, thumbnail: thumbUrl }))
+                  }
+                  onSuggestDuration={(mins) =>
+                    setFormData((prev) => ({ ...prev, durationMinutes: mins }))
+                  }
+                  addToast={addToast}
+                />
 
-                  <div>
-                    <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">Duration (Mins)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="120"
-                      value={formData.durationMinutes}
-                      onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
-                      className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-mono focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-                      required
-                    />
-                  </div>
+                <div className="max-w-[200px]">
+                  <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA] mb-1">
+                    Duration (Mins)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={formData.durationMinutes}
+                    onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-mono focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
+                    required
+                  />
                 </div>
 
-                {/* Live Parsed Video Feedback */}
-                {formData.videoUrl.trim() !== '' && (
-                  <div className="p-3 rounded-2xl bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#2E2646] space-y-2.5">
-                    {parsedPreviewSource.type === 'youtube' && parsedPreviewSource.videoId ? (
-                      <>
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {parsedPreviewSource.thumbnailUrl && (
-                              <div className="relative w-16 h-10 rounded-lg overflow-hidden bg-black shrink-0 border border-[#E4DFEF] dark:border-[#3D325B]">
-                                <Image
-                                  src={parsedPreviewSource.thumbnailUrl}
-                                  alt="YouTube thumbnail"
-                                  fill
-                                  referrerPolicy="no-referrer"
-                                  className="object-cover"
-                                />
-                              </div>
-                            )}
-                            <div className="min-w-0">
-                              <div className="font-bold text-[#059669] dark:text-[#6EE7B7] flex items-center gap-1">
-                                <Youtube className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FDA4AF]" />
-                                <span>YouTube Video Detected</span>
-                              </div>
-                              <div className="font-mono text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
-                                ID: {parsedPreviewSource.videoId}
-                              </div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowVideoPreview((v) => !v)}
-                            className="px-3 py-1.5 bg-white dark:bg-[#171324] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                          >
-                            <Play className="w-3 h-3" />
-                            <span>{showVideoPreview ? 'Hide' : 'Preview'}</span>
-                          </button>
-                        </div>
-
-                        {showVideoPreview && (
-                          <div className="rounded-xl overflow-hidden border border-[#E4DFEF] dark:border-[#2E2646]">
-                            <LessonVideoPlayer
-                              videoUrl={formData.videoUrl}
-                              title={formData.title || 'YouTube Preview'}
-                            />
-                          </div>
-                        )}
-                      </>
-                    ) : parsedPreviewSource.type === 'direct' ? (
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[#0284C7] dark:text-[#7DD3FC] font-bold">
-                          <Video className="w-4 h-4" />
-                          <span>Direct Video Stream Ready</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowVideoPreview((v) => !v)}
-                          className="px-3 py-1.5 bg-white dark:bg-[#171324] text-[#6D28D9] dark:text-[#C4B5FD] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[11px] font-bold cursor-pointer"
-                        >
-                          {showVideoPreview ? 'Hide' : 'Preview'}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 text-amber-700 dark:text-[#FCD34D] font-semibold">
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        <span>
-                          Unrecognized video URL. Paste a YouTube link (`youtube.com/watch?v=...` or `youtu.be/...`) or direct MP4 URL.
-                        </span>
-                      </div>
-                    )}
-
-                    {showVideoPreview && parsedPreviewSource.type === 'direct' && (
-                      <div className="rounded-xl overflow-hidden border border-[#E4DFEF] dark:border-[#2E2646]">
-                        <LessonVideoPlayer
-                          videoUrl={formData.videoUrl}
-                          title={formData.title || 'Video Preview'}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                <AiLessonGeneratorPanel
+                  lessonId={formData.id || 'draft-lesson'}
+                  lessonTitle={formData.title}
+                  topic={formData.topic}
+                  targetAudienceLevel={targetAudienceLabel}
+                  videoUrl={formData.videoUrl}
+                  onChangeVideoUrl={(nextUrl) => {
+                    setFormData((prev) => ({ ...prev, videoUrl: nextUrl }));
+                    setVideoMetadata(undefined);
+                  }}
+                  selectedFile={selectedVideoFile}
+                  onSelectFile={setSelectedVideoFile}
+                  aiMetadata={aiMetadata}
+                  onChangeAiMetadata={setAiMetadata}
+                  onApplyApprovedSections={handleApplyApprovedMaterials}
+                  currentUser={currentUser}
+                  addToast={addToast}
+                />
               </div>
 
               <div>
@@ -899,19 +960,19 @@ export default function CourseLessonsAdminTab({
                 </span>
               </label>
 
-              <div className="pt-4 border-t border-[#F0EDF8] dark:border-[#26203B] flex items-center justify-end gap-2.5">
+              <div className="pt-4 border-t border-[#F0EDF8] dark:border-[#26203B] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#1E162B] dark:text-[#F4F1FA] font-bold rounded-xl cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] hover:bg-[#EDE9FE] dark:hover:bg-[#2E1F5E] text-[#1E162B] dark:text-[#F4F1FA] font-bold rounded-xl cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-[2px] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{isSaving ? 'Saving to Firestore...' : editingLesson ? 'Save Changes' : 'Publish Lesson'}</span>
@@ -930,8 +991,12 @@ export default function CourseLessonsAdminTab({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="relative w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
+
             <div className="flex items-start gap-3.5">
               <div className="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-[#881337]/40 text-[#E11D48] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
@@ -946,12 +1011,12 @@ export default function CourseLessonsAdminTab({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeletingLesson(null)}
-                className="px-4 py-2.5 text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -959,7 +1024,7 @@ export default function CourseLessonsAdminTab({
                 type="button"
                 disabled={isDeleting}
                 onClick={confirmDeleteLesson}
-                className="px-4 py-2.5 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl border-b-4 border-rose-900 flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl border-b-4 border-rose-900 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{isDeleting ? 'Deleting...' : 'Delete Lesson'}</span>

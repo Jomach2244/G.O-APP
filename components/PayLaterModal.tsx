@@ -121,7 +121,7 @@ export default function PayLaterModal({
             </button>
           </div>
 
-          <div className="p-5 overflow-y-auto">
+          <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-y-auto">
             {!isSubmitted ? (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="p-3.5 bg-[#F6F4FB] dark:bg-[#1F1A30] rounded-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646]">
@@ -196,7 +196,7 @@ export default function PayLaterModal({
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                         placeholder="e.g., Preparing for mid-term exams, or offline transfer ref..."
-                        className="w-full px-3.5 py-2.5 text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
+                        className="w-full px-3.5 py-2.5 text-base sm:text-sm font-medium bg-[#F6F4FB] dark:bg-[#221C36] border-2 border-[#E4DFEF] dark:border-[#3D325B] rounded-2xl text-[#1E162B] dark:text-[#F4F1FA] focus:outline-none focus:bg-white dark:focus:bg-[#1A152B] focus:border-[#6D28D9] dark:focus:border-[#8B5CF6] placeholder:text-[#6B607C] dark:placeholder:text-[#8E82A8]"
                         required
                       />
                     </div>
@@ -208,19 +208,19 @@ export default function PayLaterModal({
                       </p>
                     </div>
 
-                    <div className="flex justify-end gap-2.5 pt-1">
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
                       <button
                         type="button"
                         disabled={isSubmitting}
                         onClick={handleResetAndClose}
-                        className="px-4 py-2.5 border-2 border-[#E4DFEF] dark:border-[#2E2646] border-b-4 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] text-xs font-extrabold rounded-xl active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
+                        className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 border-2 border-[#E4DFEF] dark:border-[#2E2646] border-b-4 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#1E162B] dark:hover:text-[#F4F1FA] text-xs font-extrabold rounded-xl active:border-b-2 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                        className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-extrabold rounded-xl border-b-4 border-[#4C1D95] active:border-b-0 active:translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                       >
                         {isSubmitting ? (
                           <span>Submitting to Firestore...</span>

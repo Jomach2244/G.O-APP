@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -14,7 +13,6 @@ import {
   UserCheck,
   History,
   Plus,
-  Search,
   CheckCircle2,
   Lock,
   Unlock,
@@ -29,8 +27,6 @@ import {
   GraduationCap,
   MoreHorizontal,
   X,
-  Youtube,
-  Video,
   ExternalLink,
   LogIn,
   KeyRound,
@@ -39,6 +35,7 @@ import {
   ShieldOff,
   UserPlus,
 } from 'lucide-react';
+import { auth } from '@/lib/firebase';
 import { useAuth } from '@/lib/authContext';
 import { FirebaseReadyService } from '@/lib/firebase-ready/firebaseService';
 import {
@@ -58,14 +55,23 @@ import {
   CourseLesson,
   AppSettings,
   ContentCategory,
+  DetectedVideoMetadata,
   LearningLevel,
+  LessonAiMetadata,
   Role,
 } from '@/lib/types';
-import { parseVideoSource } from '@/lib/videoUtils';
+import {
+  isConfiguredNextImageUrl,
+  parseVideoSource,
+  toStoredVideoMetadata,
+  VideoInspectionResponse,
+} from '@/lib/videoUtils';
 import { soundFx } from '@/lib/soundEffects';
 import { AppMascot } from '@/components/app/AppMascot';
 import ThemeToggle from '@/components/app/ThemeToggle';
 import CourseLessonsAdminTab from './CourseLessonsAdminTab';
+import AiLessonGeneratorPanel, { ApprovedMaterialsPatch } from './AiLessonGeneratorPanel';
+import VideoUrlInputSection from './VideoUrlInputSection';
 
 type AdminSection =
   | 'overview'
@@ -135,22 +141,17 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncingFirestore, setIsSyncingFirestore] = useState(false);
 
-  // Search & filter states
+  // Filter states
   const [contentCategoryFilter, setContentCategoryFilter] = useState<'all' | ContentCategory>('all');
-  const [searchManners, setSearchManners] = useState('');
   const [mannersLevelFilter, setMannersLevelFilter] = useState<'all' | LearningLevel>('all');
   const [mannersTierFilter, setMannersTierFilter] = useState<'all' | 'free' | 'premium'>('all');
 
-  const [searchGames, setSearchGames] = useState('');
   const [gamesLevelFilter, setGamesLevelFilter] = useState<'all' | LearningLevel>('all');
   const [gamesTierFilter, setGamesTierFilter] = useState<'all' | 'free' | 'premium'>('all');
 
   const [grantFilter, setGrantFilter] = useState<'all' | 'active' | 'revoked'>('all');
-  const [searchGrant, setSearchGrant] = useState('');
   const [requestFilter, setRequestFilter] = useState<'all' | 'pending' | 'approved' | 'declined'>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'verified' | 'pending' | 'failed'>('all');
-  const [searchUser, setSearchUser] = useState('');
-  const [searchLog, setSearchLog] = useState('');
 
   // Operation loading guards (prevents duplicate submissions)
   const [togglingContentId, setTogglingContentId] = useState<string | null>(null);
@@ -175,6 +176,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
   // Content Editor modal state
   const [isContentModalOpen, setIsContentModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Partial<ContentItem> | null>(null);
+  const [contentVideoFile, setContentVideoFile] = useState<File | null>(null);
   const [goodExampleDraft, setGoodExampleDraft] = useState('');
   const [avoidExampleDraft, setAvoidExampleDraft] = useState('');
   const [reflectionPromptDraft, setReflectionPromptDraft] = useState('');
@@ -308,11 +310,6 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     };
   }, [hasAdminAccess, role, currentUser?.id]);
 
-  const parsedContentMediaSource = useMemo(
-    () => parseVideoSource(editingItem?.mediaUrl),
-    [editingItem?.mediaUrl]
-  );
-
   const allContent = useMemo(() => [...lessons, ...manners, ...games], [lessons, manners, games]);
 
   const grantableTargets = useMemo(() => {
@@ -444,14 +441,6 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     if (mannersLevelFilter !== 'all' && m.level !== mannersLevelFilter) return false;
     if (mannersTierFilter === 'free' && m.isPremium) return false;
     if (mannersTierFilter === 'premium' && !m.isPremium) return false;
-    if (
-      searchManners.trim() &&
-      !m.title.toLowerCase().includes(searchManners.toLowerCase()) &&
-      !m.topic.toLowerCase().includes(searchManners.toLowerCase()) &&
-      !m.description.toLowerCase().includes(searchManners.toLowerCase())
-    ) {
-      return false;
-    }
     return true;
   });
 
@@ -459,29 +448,12 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     if (gamesLevelFilter !== 'all' && g.level !== gamesLevelFilter) return false;
     if (gamesTierFilter === 'free' && g.isPremium) return false;
     if (gamesTierFilter === 'premium' && !g.isPremium) return false;
-    if (
-      searchGames.trim() &&
-      !g.title.toLowerCase().includes(searchGames.toLowerCase()) &&
-      !g.topic.toLowerCase().includes(searchGames.toLowerCase()) &&
-      !g.description.toLowerCase().includes(searchGames.toLowerCase())
-    ) {
-      return false;
-    }
     return true;
   });
 
-  const filteredGrants = contentGrants.filter((g) => {
-    if (grantFilter !== 'all' && g.status !== grantFilter) return false;
-    if (searchGrant.trim()) {
-      const q = searchGrant.toLowerCase();
-      return (
-        (g.userName || '').toLowerCase().includes(q) ||
-        (g.userEmail || '').toLowerCase().includes(q) ||
-        (g.contentTitle || g.contentId).toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const filteredGrants = contentGrants.filter(
+    (g) => grantFilter === 'all' || g.status === grantFilter
+  );
 
   const activeGrantsCount = contentGrants.filter((g) => g.status === 'active').length;
 
@@ -492,19 +464,6 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
   const filteredPayments = payments.filter(
     (p) => paymentFilter === 'all' || p.status === paymentFilter
-  );
-
-  const filteredUsers = users.filter(
-    (u) =>
-      u.displayName.toLowerCase().includes(searchUser.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchUser.toLowerCase())
-  );
-
-  const filteredLogs = logs.filter(
-    (l) =>
-      l.details.toLowerCase().includes(searchLog.toLowerCase()) ||
-      l.actorName.toLowerCase().includes(searchLog.toLowerCase()) ||
-      l.affectedRecord.toLowerCase().includes(searchLog.toLowerCase())
   );
 
   // ==========================================
@@ -557,6 +516,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
   const openEditContentModal = async (item: ContentItem) => {
     setContentModalError('');
+    setContentVideoFile(null);
     setEditingItem(item);
     setGoodExampleDraft(item.practicalExamples?.[0]?.good || '');
     setAvoidExampleDraft(item.practicalExamples?.[0]?.avoid || '');
@@ -573,10 +533,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 ...prev,
                 mediaUrl: prot.mediaUrl ?? prev.mediaUrl,
                 notes: prot.notes ?? prev.notes,
+                structuredNotes: prot.structuredNotes ?? prev.structuredNotes,
+                keyVocabulary: prot.keyVocabulary ?? prev.keyVocabulary,
+                vocabularyItems: prot.vocabularyItems ?? prev.vocabularyItems,
                 transcript: prot.transcript ?? prev.transcript,
                 practicalExamples: prot.practicalExamples ?? prev.practicalExamples,
                 reflectionQuestions: prot.reflectionQuestions ?? prev.reflectionQuestions,
                 quizQuestions: prot.quizQuestions ?? prev.quizQuestions,
+                assessmentQuestions: prot.assessmentQuestions ?? prev.assessmentQuestions,
               }
             : prev
         );
@@ -595,7 +559,9 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
   const openCreateContentModal = (category: ContentCategory) => {
     setContentModalError('');
+    setContentVideoFile(null);
     setEditingItem({
+      id: `item-${Date.now().toString().slice(-6)}`,
       title: '',
       category,
       level: 'Beginner',
@@ -615,6 +581,23 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     setAvoidExampleDraft('');
     setReflectionPromptDraft('');
     setIsContentModalOpen(true);
+  };
+
+  const handleApplyCatalogApprovedMaterials = (patch: ApprovedMaterialsPatch) => {
+    setEditingItem((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...(patch.objectives ? { objectives: patch.objectives } : {}),
+            ...(patch.vocabularyItems ? { vocabularyItems: patch.vocabularyItems } : {}),
+            ...(patch.keyVocabulary ? { keyVocabulary: patch.keyVocabulary } : {}),
+            ...(patch.structuredNotes ? { structuredNotes: patch.structuredNotes } : {}),
+            ...(patch.notes ? { notes: patch.notes } : {}),
+            ...(patch.assessmentQuestions ? { assessmentQuestions: patch.assessmentQuestions } : {}),
+            ...(patch.quizQuestions ? { quizQuestions: patch.quizQuestions } : {}),
+          }
+        : prev
+    );
   };
 
   const handleTogglePublish = async (item: ContentItem) => {
@@ -679,15 +662,70 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
     setIsSavingContent(true);
     try {
       const cat = editingItem.category || 'video_lesson';
-      const parsedVideo = parseVideoSource(editingItem.mediaUrl);
-      const cleanMediaUrl = sanitizeSafeUrl(parsedVideo.originalUrl || editingItem.mediaUrl);
+      const rawMediaInput = (editingItem.mediaUrl || '').trim();
+      let effectiveMeta = editingItem.videoMetadata;
+      let parsedVideo = parseVideoSource(rawMediaInput, effectiveMeta);
+
+      if (
+        rawMediaInput &&
+        parsedVideo.playbackMethod === 'invalid' &&
+        parsedVideo.needsServerInspection &&
+        auth.currentUser
+      ) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          const res = await fetch('/api/video/inspect', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ url: rawMediaInput }),
+          });
+          const inspected = (await res.json()) as VideoInspectionResponse;
+          effectiveMeta = toStoredVideoMetadata(parsedVideo, inspected);
+          parsedVideo = parseVideoSource(rawMediaInput, effectiveMeta);
+        } catch {
+          // Fall through to validation error below
+        }
+      }
+
+      if (
+        rawMediaInput &&
+        (parsedVideo.playbackMethod === 'invalid' || effectiveMeta?.accessible === false)
+      ) {
+        const msg =
+          effectiveMeta?.statusMessage ||
+          parsedVideo.errorMessage ||
+          'This video URL is invalid, private, or cannot be played.';
+        setContentModalError(msg);
+        addToast('error', 'Invalid Video Link', msg);
+        return;
+      }
+
+      const cleanMediaUrl = rawMediaInput
+        ? sanitizeSafeUrl(parsedVideo.normalizedUrl || parsedVideo.originalUrl || rawMediaInput)
+        : '';
+
+      const baseStoredMeta = rawMediaInput ? toStoredVideoMetadata(parsedVideo) : undefined;
+      const resolvedVideoMetadata: DetectedVideoMetadata | undefined = baseStoredMeta
+        ? effectiveMeta && effectiveMeta.normalizedUrl === baseStoredMeta.normalizedUrl
+          ? { ...baseStoredMeta, ...effectiveMeta }
+          : baseStoredMeta
+        : undefined;
+
+      const candidateParsedThumb =
+        resolvedVideoMetadata?.thumbnailUrl || parsedVideo.thumbnailUrl;
+      const safeParsedThumb = isConfiguredNextImageUrl(candidateParsedThumb)
+        ? candidateParsedThumb
+        : undefined;
 
       const defaultThumbnail =
         cat === 'good_manners'
           ? '/images/category_good_manners.jpg'
           : cat === 'learning_game'
           ? '/images/category_learning_games.jpg'
-          : parsedVideo.thumbnailUrl || '/images/category_video_lessons.jpg';
+          : safeParsedThumb || '/images/category_video_lessons.jpg';
 
       const cleanThumb = editingItem.thumbnail
         ? sanitizeSafeUrl(editingItem.thumbnail)
@@ -723,6 +761,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         category: cat,
         thumbnail: cleanThumb,
         mediaUrl: cleanMediaUrl,
+        videoMetadata: resolvedVideoMetadata,
         isPremium: Boolean(editingItem.isPremium),
         level: editingItem.level || 'Beginner',
         durationMinutes: Math.max(1, Number(editingItem.durationMinutes) || 8),
@@ -730,9 +769,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         topic: editingItem.topic?.trim() || 'General Learning',
         objectives: editingItem.objectives || ['Understand core principles and practice'],
         notes: editingItem.notes || ['Practice pronunciation and manners daily'],
+        structuredNotes: editingItem.structuredNotes,
+        keyVocabulary: editingItem.keyVocabulary,
+        vocabularyItems: editingItem.vocabularyItems,
         practicalExamples,
         reflectionQuestions,
         quizQuestions: editingItem.quizQuestions,
+        assessmentQuestions: editingItem.assessmentQuestions,
+        aiMetadata: editingItem.aiMetadata,
         transcript: editingItem.transcript,
         createdAt: editingItem.createdAt || new Date().toISOString(),
         updatedAt: editingItem.updatedAt || editingItem.createdAt || new Date().toISOString(),
@@ -1581,7 +1625,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
                     <div className="divide-y divide-[#F0EDF8] dark:divide-[#26203B] text-xs">
                       {filteredContent.map((item) => {
-                        const vidSrc = parseVideoSource(item.mediaUrl);
+                        const vidSrc = parseVideoSource(item.mediaUrl, item.videoMetadata);
                         const isBusy = togglingContentId === item.id;
                         return (
                           <div
@@ -1591,8 +1635,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             <div className="min-w-0 flex-1 space-y-0.5">
                               <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF] capitalize">
                                 {item.category.replace('_', ' ')} · {item.level} · {item.durationMinutes}m
-                                {item.category === 'video_lesson' && vidSrc.type === 'youtube' && (
-                                  <span className="text-[#E11D48] dark:text-[#FDA4AF] font-bold"> · YouTube</span>
+                                {vidSrc.playbackMethod !== 'none' && (
+                                  <span
+                                    className={`font-bold ${
+                                      vidSrc.provider === 'youtube'
+                                        ? 'text-[#E11D48] dark:text-[#FDA4AF]'
+                                        : vidSrc.playbackMethod === 'invalid'
+                                        ? 'text-rose-600 dark:text-rose-300'
+                                        : 'text-[#6D28D9] dark:text-[#C4B5FD]'
+                                    }`}
+                                  >
+                                    {' '}
+                                    · {vidSrc.providerLabel}
+                                  </span>
                                 )}
                               </div>
                               <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
@@ -1677,41 +1732,31 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Manage character guides, grant/revoke per-student permissions, and update tiers.
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2">
                       {isSupport && (
                         <button
                           onClick={() => openGrantAccessModal(manners[0]?.id)}
-                          className="px-4 py-2.5 min-h-[44px] bg-white dark:bg-[#171324] hover:bg-[#FAF9FD] dark:hover:bg-[#221C36] text-[#5B21B6] dark:text-[#C4B5FD] border-2 border-[#DDD6FE] dark:border-[#3D325B] text-xs font-bold rounded-2xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                          className="w-full sm:w-auto px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-white dark:bg-[#171324] hover:bg-[#FAF9FD] dark:hover:bg-[#221C36] text-[#5B21B6] dark:text-[#C4B5FD] border-2 border-[#DDD6FE] dark:border-[#3D325B] text-xs font-bold rounded-2xl inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                         >
-                          <KeyRound className="w-4 h-4" />
+                          <KeyRound className="w-4 h-4 shrink-0" />
                           <span>Grant Access</span>
                         </button>
                       )}
                       <button
                         onClick={() => openCreateContentModal('good_manners')}
-                        className="px-4 py-2.5 min-h-[44px] bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold rounded-2xl border-b-4 border-rose-900 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className={`${isSupport ? 'w-full sm:w-auto' : 'col-span-2 sm:w-auto'} px-3.5 sm:px-4 py-2.5 min-h-[44px] bg-[#E11D48] hover:bg-rose-700 text-white text-xs font-bold rounded-2xl border-b-4 border-rose-900 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer`}
                       >
-                        <Plus className="w-4 h-4" />
-                        <span>Add Manners Topic</span>
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>Add Topic</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5">
-                    <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search manners..."
-                        value={searchManners}
-                        onChange={(e) => setSearchManners(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-                      />
-                    </div>
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 grid grid-cols-2 sm:flex gap-2.5">
                     <select
                       value={mannersLevelFilter}
                       onChange={(e) => setMannersLevelFilter(e.target.value as 'all' | LearningLevel)}
-                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
+                      className="w-full sm:w-44 min-h-[40px] text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Levels</option>
                       <option value="Beginner">Beginner</option>
@@ -1721,7 +1766,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     <select
                       value={mannersTierFilter}
                       onChange={(e) => setMannersTierFilter(e.target.value as 'all' | 'free' | 'premium')}
-                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
+                      className="w-full sm:w-44 min-h-[40px] text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Tiers</option>
                       <option value="free">Free</option>
@@ -1824,21 +1869,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </button>
                   </div>
 
-                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5">
-                    <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search games..."
-                        value={searchGames}
-                        onChange={(e) => setSearchGames(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-                      />
-                    </div>
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 grid grid-cols-2 sm:flex gap-2.5">
                     <select
                       value={gamesLevelFilter}
                       onChange={(e) => setGamesLevelFilter(e.target.value as 'all' | LearningLevel)}
-                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
+                      className="w-full sm:w-44 min-h-[40px] text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Levels</option>
                       <option value="Beginner">Beginner</option>
@@ -1848,7 +1883,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     <select
                       value={gamesTierFilter}
                       onChange={(e) => setGamesTierFilter(e.target.value as 'all' | 'free' | 'premium')}
-                      className="text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
+                      className="w-full sm:w-44 min-h-[40px] text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl px-3 py-2 font-semibold text-[#1E162B] dark:text-[#F4F1FA]"
                     >
                       <option value="all">All Tiers</option>
                       <option value="free">Free</option>
@@ -1860,7 +1895,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     {filteredGames.map((item) => {
                       const isBusy = togglingContentId === item.id;
                       return (
-                        <div key={item.id} className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
+                        <div key={item.id} className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                           <div className="min-w-0 flex-1">
                             <div className="text-[11px] font-semibold text-[#6B607C] dark:text-[#A79BBF]">
                               {item.level} · {item.topic} · {item.isPremium ? 'Premium' : 'Free'}
@@ -1869,41 +1904,45 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               {item.title}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              onClick={() => handleTogglePremium(item)}
-                              disabled={isBusy}
-                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.isPremium
-                                  ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
-                                  : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
-                              }`}
-                            >
-                              {item.isPremium ? 'Premium' : 'Free'}
-                            </button>
-                            <button
-                              onClick={() => handleTogglePublish(item)}
-                              disabled={isBusy}
-                              className={`px-2.5 py-1 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
-                                item.published
-                                  ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
-                                  : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
-                              }`}
-                            >
-                              {item.published ? 'Published' : 'Draft'}
-                            </button>
-                            <button
-                              onClick={() => openEditContentModal(item)}
-                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] rounded-xl flex items-center justify-center cursor-pointer"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setDeletingContentItem(item)}
-                              className="w-8 h-8 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] rounded-xl flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 flex-wrap">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => handleTogglePremium(item)}
+                                disabled={isBusy}
+                                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                  item.isPremium
+                                    ? 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                                    : 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                }`}
+                              >
+                                {item.isPremium ? 'Premium' : 'Free'}
+                              </button>
+                              <button
+                                onClick={() => handleTogglePublish(item)}
+                                disabled={isBusy}
+                                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                                  item.published
+                                    ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                    : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
+                                }`}
+                              >
+                                {item.published ? 'Published' : 'Draft'}
+                              </button>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => openEditContentModal(item)}
+                                className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#6D28D9] dark:hover:text-[#C4B5FD] rounded-xl flex items-center justify-center cursor-pointer"
+                              >
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setDeletingContentItem(item)}
+                                className="w-9 h-9 text-[#6B607C] dark:text-[#A79BBF] hover:text-[#E11D48] dark:hover:text-[#FDA4AF] rounded-xl flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
@@ -1926,30 +1965,20 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                     </div>
                     <button
                       onClick={() => openGrantAccessModal()}
-                      className="px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Grant Content Access</span>
                     </button>
                   </div>
 
-                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-3 flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-                    <div className="relative flex-1">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        placeholder="Search student email, name, or content..."
-                        value={searchGrant}
-                        onChange={(e) => setSearchGrant(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA]"
-                      />
-                    </div>
-                    <div className="flex gap-1.5">
+                  <div className="bg-white dark:bg-[#171324] rounded-2xl border border-[#E4DFEF] dark:border-[#2E2646] p-2.5">
+                    <div className="grid grid-cols-3 sm:inline-flex gap-1.5">
                       {(['all', 'active', 'revoked'] as const).map((st) => (
                         <button
                           key={st}
                           onClick={() => setGrantFilter(st)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                          className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
                             grantFilter === st
                               ? 'bg-[#6D28D9] text-white'
                               : 'bg-[#F6F4FB] dark:bg-[#221C36] text-[#6B607C] dark:text-[#A79BBF]'
@@ -2009,7 +2038,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             <button
                               onClick={() => handleToggleExistingGrant(grant)}
                               disabled={isBusy}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
+                              className={`w-full sm:w-auto min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50 ${
                                 grant.status === 'active'
                                   ? 'bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#E11D48] dark:text-[#FDA4AF]'
                                   : 'bg-[#ECFDF5] dark:bg-[#064E3B]/45 hover:bg-emerald-100 dark:hover:bg-[#064E3B]/70 text-[#059669] dark:text-[#6EE7B7]'
@@ -2118,13 +2147,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Verified receipts, gateway references, and manual reconciliation.
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex gap-1.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                         {(['all', 'verified', 'pending', 'failed'] as const).map((st) => (
                           <button
                             key={st}
                             onClick={() => setPaymentFilter(st)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold capitalize whitespace-nowrap cursor-pointer ${
                               paymentFilter === st
                                 ? 'bg-[#6D28D9] text-white'
                                 : 'bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF]'
@@ -2143,7 +2172,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                           }));
                           setIsPaymentModalOpen(true);
                         }}
-                        className="px-3.5 py-2 bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-xl border-b-3 border-[#047857] inline-flex items-center gap-1.5 cursor-pointer"
+                        className="w-full sm:w-auto min-h-[42px] px-3.5 py-2 bg-[#10B981] hover:bg-[#059669] text-white text-xs font-bold rounded-xl border-b-3 border-[#047857] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Record Payment</span>
@@ -2152,7 +2181,73 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   </div>
 
                   <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] overflow-hidden">
-                    <div className="overflow-x-auto">
+                    {/* Mobile Cards */}
+                    <div className="sm:hidden divide-y divide-[#F0EDF8] dark:divide-[#26203B] text-xs">
+                      {filteredPayments.map((p) => {
+                        const isBusy = busyPaymentId === p.id;
+                        return (
+                          <div key={p.id} className="p-3.5 space-y-2.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA] truncate">
+                                  {p.userName}
+                                </div>
+                                <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] truncate">
+                                  {p.userEmail}
+                                </div>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase shrink-0 ${
+                                  p.status === 'verified'
+                                    ? 'bg-[#D1FAE5] dark:bg-[#064E3B]/45 text-[#047857] dark:text-[#6EE7B7]'
+                                    : p.status === 'failed'
+                                    ? 'bg-[#FFE4E6] dark:bg-[#881337]/45 text-[#BE123C] dark:text-[#FDA4AF]'
+                                    : 'bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#B45309] dark:text-[#FCD34D]'
+                                }`}
+                              >
+                                {p.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[#6B607C] dark:text-[#A79BBF]">
+                              <span className="font-mono font-bold text-xs text-[#1E162B] dark:text-[#F4F1FA] tabular-nums">
+                                {p.currency} {p.amount.toFixed(2)}
+                              </span>
+                              <span className="font-mono truncate">{p.providerRef}</span>
+                              <span suppressHydrationWarning className="font-mono shrink-0">
+                                {new Date(p.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+
+                            {p.status === 'pending' ? (
+                              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                <button
+                                  onClick={() => handlePaymentAction(p, 'verified')}
+                                  disabled={isBusy}
+                                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#D1FAE5] dark:bg-[#064E3B]/45 hover:bg-emerald-200 dark:hover:bg-[#064E3B]/70 text-[#047857] dark:text-[#6EE7B7] font-bold text-xs cursor-pointer disabled:opacity-50"
+                                >
+                                  {isBusy ? '...' : 'Verify'}
+                                </button>
+                                <button
+                                  onClick={() => handlePaymentAction(p, 'failed')}
+                                  disabled={isBusy}
+                                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#BE123C] dark:text-[#FDA4AF] font-bold text-xs cursor-pointer disabled:opacity-50"
+                                >
+                                  Fail
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="text-[11px] text-[#6B607C] dark:text-[#A79BBF] capitalize">
+                                Method: {p.provider.replace('_', ' ')}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden sm:block overflow-x-auto">
                       <table className="w-full text-left text-xs">
                         <thead className="bg-[#FAF9FD] dark:bg-[#120F1D] border-b border-[#E4DFEF] dark:border-[#2E2646] text-[#6B607C] dark:text-[#A79BBF] font-bold">
                           <tr>
@@ -2237,29 +2332,17 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                         Create, update, suspend, and assign roles across registered user profiles.
                       </p>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <div className="relative sm:w-56">
-                        <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={searchUser}
-                          onChange={(e) => setSearchUser(e.target.value)}
-                          placeholder="Search name or email..."
-                          className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF]"
-                        />
-                      </div>
-                      <button
-                        onClick={openCreateUserModal}
-                        className="px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-xl border-b-3 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-                      >
-                        <UserPlus className="w-4 h-4" />
-                        <span>Add User</span>
-                      </button>
-                    </div>
+                    <button
+                      onClick={openCreateUserModal}
+                      className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] text-white text-xs font-bold rounded-2xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>Add User</span>
+                    </button>
                   </div>
 
                   <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
-                    {filteredUsers.map((u) => {
+                    {users.map((u) => {
                       const isSelf = u.id === currentUser?.id;
                       const isBusy = busyUserId === u.id;
                       return (
@@ -2277,13 +2360,13 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                             </div>
                           </div>
                           {!isSelf && (
-                            <div className="flex items-center gap-2 shrink-0 self-start sm:self-center flex-wrap">
+                            <div className="w-full sm:w-auto flex items-center gap-2 shrink-0 flex-wrap">
                               <select
                                 value={u.role}
                                 disabled={isBusy}
                                 onChange={(e) => handleUpdateUserRole(u, e.target.value as Role)}
                                 aria-label={`Role for ${u.displayName}`}
-                                className="px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA] disabled:opacity-50"
+                                className="flex-1 sm:flex-none min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] text-[#1E162B] dark:text-[#F4F1FA] font-semibold text-xs cursor-pointer focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#A78BFA] disabled:opacity-50"
                               >
                                 <option value="student">Student</option>
                                 <option value="content_manager">Content Manager</option>
@@ -2294,14 +2377,14 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                               <button
                                 onClick={() => openEditUserModal(u)}
                                 disabled={isBusy}
-                                className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] font-bold text-xs cursor-pointer disabled:opacity-50"
+                                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] hover:border-[#6D28D9] dark:hover:border-[#8B5CF6] text-[#1E162B] dark:text-[#F4F1FA] font-bold text-xs cursor-pointer disabled:opacity-50"
                               >
                                 Edit
                               </button>
                               <button
                                 onClick={() => handleToggleUserStatus(u)}
                                 disabled={isBusy}
-                                className={`px-3 py-1.5 rounded-xl font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
+                                className={`min-h-[38px] px-3 py-1.5 rounded-xl font-bold text-xs shrink-0 cursor-pointer disabled:opacity-50 ${
                                   u.status === 'active'
                                     ? 'bg-rose-50 dark:bg-[#881337]/40 hover:bg-rose-100 dark:hover:bg-[#881337]/60 text-[#E11D48] dark:text-[#FDA4AF]'
                                     : 'bg-[#ECFDF5] dark:bg-[#064E3B]/45 hover:bg-emerald-100 dark:hover:bg-[#064E3B]/70 text-[#059669] dark:text-[#6EE7B7]'
@@ -2497,27 +2580,15 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               {/* SECTION 12: AUDIT LOGS */}
               {activeSection === 'logs' && (
                 <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
-                        Audit Activity Logs
-                      </h2>
-                      <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">Immutable chronological log of admin actions and permissions.</p>
-                    </div>
-                    <div className="relative sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-[#6B607C] dark:text-[#A79BBF] absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={searchLog}
-                        onChange={(e) => setSearchLog(e.target.value)}
-                        placeholder="Search logs..."
-                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-[#171324] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#6B607C] dark:placeholder:text-[#A79BBF]"
-                      />
-                    </div>
+                  <div>
+                    <h2 className="font-display font-extrabold text-xl text-[#1E162B] dark:text-[#F4F1FA]">
+                      Audit Activity Logs
+                    </h2>
+                    <p className="text-xs text-[#6B607C] dark:text-[#A79BBF]">Immutable chronological log of admin actions and permissions.</p>
                   </div>
 
                   <div className="bg-white dark:bg-[#171324] rounded-3xl border border-[#E4DFEF] dark:border-[#2E2646] divide-y divide-[#F0EDF8] dark:divide-[#26203B] overflow-hidden text-xs">
-                    {filteredLogs.map((log) => (
+                    {logs.map((log) => (
                       <div key={log.id} className="p-3.5 sm:p-4 space-y-1 hover:bg-[#FAF9FD] dark:hover:bg-[#1F1A30]">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-display font-bold text-sm text-[#1E162B] dark:text-[#F4F1FA]">
@@ -2603,7 +2674,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full bg-white dark:bg-[#171324] rounded-t-3xl border-t-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 space-y-4 max-h-[80dvh] overflow-y-auto"
+            className="w-full bg-white dark:bg-[#171324] rounded-t-3xl border-t-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[82dvh] overflow-y-auto"
           >
             <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full mx-auto" />
             <div className="flex items-center justify-between">
@@ -2612,7 +2683,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </h3>
               <button
                 onClick={() => setIsMobileMoreOpen(false)}
-                className="w-8 h-8 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF]"
+                className="w-9 h-9 rounded-xl bg-[#F6F4FB] dark:bg-[#221C36] flex items-center justify-center text-[#6B607C] dark:text-[#A79BBF]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2626,7 +2697,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   <button
                     key={item.id}
                     onClick={() => switchSection(item.id)}
-                    className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-2.5 text-xs font-bold cursor-pointer ${
+                    className={`p-3.5 min-h-[48px] rounded-2xl border-2 text-left flex items-center gap-2.5 text-xs font-bold cursor-pointer ${
                       isActive
                         ? item.activeClass
                         : 'bg-[#F6F4FB] dark:bg-[#221C36] border-[#E4DFEF] dark:border-[#2E2646] text-[#1E162B] dark:text-[#F4F1FA]'
@@ -2643,7 +2714,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
 
             <Link
               href="/"
-              className="w-full py-3 bg-[#1E162B] dark:bg-[#6D28D9] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
+              className="w-full min-h-[46px] py-3 bg-[#1E162B] dark:bg-[#6D28D9] text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Return to Student App</span>
@@ -2660,8 +2731,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <div className="flex items-center justify-between">
               <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
                 Grant Content Access
@@ -2722,19 +2796,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={isSavingGrant}
                   onClick={() => setIsGrantModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingGrant}
-                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>{isSavingGrant ? 'Saving Grant...' : 'Grant Access Now'}</span>
@@ -2753,7 +2827,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] max-h-[92dvh] flex flex-col overflow-hidden"
+            className="w-full max-w-2xl bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] max-h-[92dvh] flex flex-col overflow-hidden"
           >
             <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-[#FAF9FD] dark:bg-[#120F1D]">
               <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
@@ -2771,7 +2845,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               </button>
             </div>
 
-            <form onSubmit={handleSaveContent} className="p-5 space-y-4 text-xs overflow-y-auto flex-1 text-[#1E162B] dark:text-[#F4F1FA]">
+            <form onSubmit={handleSaveContent} className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 text-xs overflow-y-auto flex-1 text-[#1E162B] dark:text-[#F4F1FA]">
               {contentModalError && (
                 <div className="p-3 bg-[#FFE4E6] dark:bg-[#881337]/40 border-2 border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-[#FDA4AF] rounded-xl font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-[#E11D48] dark:text-[#FDA4AF] shrink-0" />
@@ -2830,49 +2904,52 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </div>
               </div>
 
-              {/* YouTube or MP4 Video URL */}
-              <div className="space-y-2">
-                <label className="block font-bold text-[#1E162B] dark:text-[#F4F1FA]">
-                  YouTube Link or Video URL (Optional)
-                </label>
-                <input
-                  type="text"
+              {/* Multi-Provider Video URL & Verification */}
+              <div className="space-y-3">
+                <VideoUrlInputSection
+                  label="Video Link or Embed URL (Optional)"
                   value={editingItem.mediaUrl || ''}
-                  onChange={(e) => setEditingItem({ ...editingItem, mediaUrl: e.target.value })}
-                  placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF] focus:outline-none focus:border-[#6D28D9] dark:focus:border-[#8B5CF6]"
+                  onChange={(nextUrl) =>
+                    setEditingItem((prev) => (prev ? { ...prev, mediaUrl: nextUrl } : prev))
+                  }
+                  videoMetadata={editingItem.videoMetadata}
+                  onChangeVideoMetadata={(meta) =>
+                    setEditingItem((prev) => (prev ? { ...prev, videoMetadata: meta } : prev))
+                  }
+                  titleForPreview={editingItem.title}
+                  currentThumbnail={editingItem.thumbnail}
+                  onSuggestThumbnail={(thumbUrl) =>
+                    setEditingItem((prev) => (prev ? { ...prev, thumbnail: thumbUrl } : prev))
+                  }
+                  onSuggestDuration={(mins) =>
+                    setEditingItem((prev) => (prev ? { ...prev, durationMinutes: mins } : prev))
+                  }
+                  addToast={addToast}
+                  compact
                 />
-                {editingItem.mediaUrl && editingItem.mediaUrl.trim() !== '' && (
-                  <div className="p-2.5 rounded-xl bg-[#F6F4FB] dark:bg-[#1F1A30] border border-[#E4DFEF] dark:border-[#2E2646] flex items-center gap-2.5">
-                    {parsedContentMediaSource.type === 'youtube' && parsedContentMediaSource.thumbnailUrl && (
-                      <div className="relative w-14 h-9 rounded-lg overflow-hidden shrink-0">
-                        <Image
-                          src={parsedContentMediaSource.thumbnailUrl}
-                          alt="YouTube preview"
-                          fill
-                          referrerPolicy="no-referrer"
-                          className="object-cover"
-                        />
-                      </div>
-                    )}
-                    <div className="min-w-0 text-[11px]">
-                      {parsedContentMediaSource.type === 'youtube' ? (
-                        <span className="font-bold text-[#059669] dark:text-[#6EE7B7] inline-flex items-center gap-1">
-                          <Youtube className="w-3.5 h-3.5 text-[#E11D48] dark:text-[#FDA4AF]" />
-                          YouTube Video Detected ({parsedContentMediaSource.videoId})
-                        </span>
-                      ) : parsedContentMediaSource.type === 'direct' ? (
-                        <span className="font-bold text-[#0284C7] dark:text-[#7DD3FC] inline-flex items-center gap-1">
-                          <Video className="w-3.5 h-3.5" />
-                          Direct Video Stream Detected
-                        </span>
-                      ) : (
-                        <span className="font-semibold text-amber-700 dark:text-[#FCD34D]">
-                          Paste a full YouTube URL or MP4 link
-                        </span>
-                      )}
-                    </div>
-                  </div>
+
+                {editingItem.category !== 'learning_game' && (
+                  <AiLessonGeneratorPanel
+                    lessonId={editingItem.id || 'draft-catalog-item'}
+                    lessonTitle={editingItem.title || ''}
+                    topic={editingItem.topic || ''}
+                    targetAudienceLevel={`${editingItem.level || 'Beginner'} English Learner`}
+                    videoUrl={editingItem.mediaUrl || ''}
+                    onChangeVideoUrl={(nextUrl) =>
+                      setEditingItem((prev) =>
+                        prev ? { ...prev, mediaUrl: nextUrl, videoMetadata: undefined } : prev
+                      )
+                    }
+                    selectedFile={contentVideoFile}
+                    onSelectFile={setContentVideoFile}
+                    aiMetadata={editingItem.aiMetadata}
+                    onChangeAiMetadata={(nextMeta: LessonAiMetadata) =>
+                      setEditingItem((prev) => (prev ? { ...prev, aiMetadata: nextMeta } : prev))
+                    }
+                    onApplyApprovedSections={handleApplyCatalogApprovedMaterials}
+                    currentUser={currentUser}
+                    addToast={addToast}
+                  />
                 )}
               </div>
 
@@ -2958,19 +3035,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-4 border-t border-[#F0EDF8] dark:border-[#2E2646]">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-4 border-t border-[#F0EDF8] dark:border-[#2E2646]">
                 <button
                   type="button"
                   disabled={isSavingContent}
                   onClick={() => setIsContentModalOpen(false)}
-                  className="px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-bold hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] font-bold hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingContent}
-                  className="px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white font-bold rounded-xl border-b-4 border-[#4C1D95] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{isSavingContent ? 'Saving to Firestore...' : 'Save Item'}</span>
@@ -2989,8 +3066,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Review Access Request
             </h3>
@@ -3009,16 +3089,16 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 value={reviewNotes}
                 onChange={(e) => setReviewNotes(e.target.value)}
                 placeholder="Reason or verification note..."
-                className="w-full text-xs p-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
+                className="w-full text-base sm:text-xs p-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
               />
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <button
                 type="button"
                 disabled={isReviewingRequest}
                 onClick={() => setIsReviewModalOpen(false)}
-                className="px-3.5 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -3026,7 +3106,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isReviewingRequest}
                 onClick={() => handleReview('declined')}
-                className="px-3.5 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
                 {isReviewingRequest ? 'Saving...' : reviewingRequest.status === 'approved' ? 'Revoke Access' : 'Decline'}
               </button>
@@ -3034,7 +3114,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isReviewingRequest}
                 onClick={() => handleReview('approved')}
-                className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
               >
                 {isReviewingRequest ? 'Saving...' : 'Approve & Grant'}
               </button>
@@ -3051,8 +3131,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               {editingUser ? 'Edit User Profile' : 'Create User Profile'}
             </h3>
@@ -3127,19 +3210,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={isSavingUser}
                   onClick={() => setIsUserModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingUser}
-                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
                 >
                   {isSavingUser ? 'Saving...' : editingUser ? 'Save User' : 'Create User'}
                 </button>
@@ -3157,8 +3240,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Record Student Payment
             </h3>
@@ -3256,19 +3342,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={isRecordingPayment}
                   onClick={() => setIsPaymentModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isRecordingPayment}
-                  className="px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#10B981] hover:bg-[#059669] disabled:opacity-60 text-white rounded-xl font-bold cursor-pointer"
                 >
                   {isRecordingPayment ? 'Recording...' : 'Record Payment'}
                 </button>
@@ -3286,8 +3372,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 max-h-[90dvh] overflow-y-auto"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <h3 className="font-display font-extrabold text-base text-[#1E162B] dark:text-[#F4F1FA]">
               Invite Staff Member
             </h3>
@@ -3300,7 +3389,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="colleague@gspeak.edu"
-                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
+                  className="w-full px-3 py-2.5 bg-white dark:bg-[#221C36] border border-[#E4DFEF] dark:border-[#3D325B] rounded-xl text-base sm:text-xs text-[#1E162B] dark:text-[#F4F1FA] placeholder:text-[#8E82A6] dark:placeholder:text-[#A79BBF]"
                   required
                 />
               </div>
@@ -3322,19 +3411,19 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   disabled={isSendingInvite}
                   onClick={() => setIsStaffModalOpen(false)}
-                  className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSendingInvite}
-                  className="px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 text-white rounded-xl text-xs font-bold cursor-pointer"
                 >
                   {isSendingInvite ? 'Sending...' : 'Send Invite'}
                 </button>
@@ -3352,8 +3441,11 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-6 space-y-4"
+            className="w-full max-w-md bg-white dark:bg-[#171324] rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-[#E4DFEF] dark:border-[#2E2646] p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4"
           >
+            <div className="sm:hidden -mt-2 mb-1 flex justify-center">
+              <div className="w-10 h-1 bg-[#D8D0E8] dark:bg-[#3D325B] rounded-full" />
+            </div>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-[#881337]/40 text-[#E11D48] dark:text-[#FDA4AF] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
@@ -3370,12 +3462,12 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
               Permanently delete <strong className="text-[#1E162B] dark:text-[#F4F1FA]">&ldquo;{deletingContentItem.title}&rdquo;</strong> from the catalog?
             </p>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={isDeletingContent}
                 onClick={() => setDeletingContentItem(null)}
-                className="px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#F6F4FB] dark:bg-[#221C36] rounded-xl text-xs font-bold text-[#6B607C] dark:text-[#A79BBF] hover:bg-[#EDE9F7] dark:hover:bg-[#2B2344] cursor-pointer"
               >
                 Cancel
               </button>
@@ -3383,7 +3475,7 @@ export default function AdminDashboard({ onBackToApp }: AdminDashboardProps) {
                 type="button"
                 disabled={isDeletingContent}
                 onClick={confirmDeleteContent}
-                className="px-4 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#E11D48] hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{isDeletingContent ? 'Deleting...' : 'Delete'}</span>

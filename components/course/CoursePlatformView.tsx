@@ -16,26 +16,23 @@ import { useAuth } from '@/lib/authContext';
 interface CoursePlatformViewProps {
   onRequestAccess: (item: ContentItem) => void;
   onOpenGamesTab?: () => void;
-  selectedClassFromParent?: SchoolClass | null;
   resumeLessonFromParent?: LastWatchedLesson | null;
 }
 
 export default function CoursePlatformView({
   onRequestAccess,
   onOpenGamesTab,
-  selectedClassFromParent,
   resumeLessonFromParent,
 }: CoursePlatformViewProps) {
   const [currentView, setCurrentView] = useState<'classes' | 'terms' | 'weeks' | 'lessons'>(() => {
     if (resumeLessonFromParent) return 'lessons';
-    if (selectedClassFromParent) return 'terms';
     return 'classes';
   });
   const [selectedClass, setSelectedClass] = useState<SchoolClass | null>(() => {
     if (resumeLessonFromParent) {
       return SCHOOL_CLASSES.find((c) => c.id === resumeLessonFromParent.classId) || SCHOOL_CLASSES[0];
     }
-    return selectedClassFromParent || null;
+    return null;
   });
   const [selectedTerm, setSelectedTerm] = useState<CourseTerm | null>(() => {
     if (resumeLessonFromParent) {
